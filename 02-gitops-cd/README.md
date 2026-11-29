@@ -83,8 +83,9 @@ Answer: What happens to the Deployment if `db-migrate` fails?
 
 📖 Docs: [HelmRepository](https://fluxcd.io/flux/components/source/helmrepositories/) · [HelmRelease](https://fluxcd.io/flux/components/helm/helmreleases/)
 
-1. Create a `HelmRepository` of type **OCI** `podinfo` for `oci://ghcr.io/stefanprodan/charts`.
-2. Create a `HelmRelease` `podinfo-helm` in namespace `podinfo-helm`, chart `podinfo`, version
+1. In namespace `flux-system`, create a `HelmRepository` of type **OCI** `podinfo` for
+   `oci://ghcr.io/stefanprodan/charts`.
+2. Create a `HelmRelease` `podinfo-helm` in namespace `podinfo-helm` that uses this repository, chart `podinfo`, version
    `>=6.0.0`, with the values `replicaCount: 2` and `ui.message: "Hello CNPE"`.
 3. Configure: on failure, max. 3 upgrade retries, then roll back.
 

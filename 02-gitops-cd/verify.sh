@@ -33,7 +33,13 @@ check "db-migrate was deleted after success (HookSucceeded)" bash -c \
 section "2.4 / 2.5 Flux"
 eq "Kustomization podinfo Ready" "True" k -n flux-system get kustomization podinfo -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}'
 eq "HelmRelease podinfo-helm Ready" "True" k -n podinfo-helm get helmrelease podinfo-helm -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}'
-eq "HelmRelease 2 Replicas" "2" k -n podinfo-helm get deploy podinfo-helm -o jsonpath='{.spec.replicas}'
+# the Deployment name depends on releaseName – look it up instead of guessing
+eq "HelmRelease: Deployment has 2 replicas" "2" k -n podinfo-helm get deploy -o jsonpath='{.items[0].spec.replicas}'
+check "HelmRelease: ui.message 'Hello CNPE' reaches the pods (nested values)" bash -c \
+  "kubectl -n podinfo-helm get deploy -o json | jq -e '[.items[0].spec.template.spec.containers[0].env[]? | select(.name == \"PODINFO_UI_MESSAGE\") | .value] == [\"Hello CNPE\"]'"
+eq "HelmRelease: max. 3 upgrade retries" "3" k -n podinfo-helm get helmrelease podinfo-helm -o jsonpath='{.spec.upgrade.remediation.retries}'
+check "HelmRelease: rollback after the last failed upgrade (not uninstall)" bash -c \
+  "[[ \$(kubectl -n podinfo-helm get helmrelease podinfo-helm -o jsonpath='{.spec.upgrade.remediation.strategy}') != uninstall ]]"
 
 section "2.6 Broken App"
 eq "broken-app Synced" "Synced" app broken-app '{.status.sync.status}'
