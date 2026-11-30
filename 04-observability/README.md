@@ -73,7 +73,7 @@ Bonus: configure an `AlertmanagerConfig` that sends `critical` alerts to a webho
 📖 Docs: [Dashboard JSON model](https://grafana.com/docs/grafana/latest/visualizations/dashboards/build-dashboards/view-dashboard-json-model/) · [Provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/)
 
 Create a ConfigMap `podinfo-dashboard` in namespace `monitoring` with the label
-`grafana_dashboard: "1"` that contains a dashboard "Podinfo" with two panels: request rate and
+`grafana_dashboard: "1"` that contains a dashboard JSON (any key ending in `.json`) with the title "Podinfo" with two panels: request rate and
 p95 latency. Check that it shows up in Grafana automatically.
 
 ---
@@ -82,13 +82,15 @@ p95 latency. Check that it shows up in Grafana automatically.
 
 📖 Docs: [Collector configuration](https://opentelemetry.io/docs/collector/configuration/) · [OTLP exporter env vars](https://opentelemetry.io/docs/languages/sdk-configuration/otlp-exporter/) · [Jaeger](https://www.jaegertracing.io/docs/latest/)
 
-1. Deploy an **OpenTelemetry Collector** (Deployment + ConfigMap + Service) `otel-collector`
-   in namespace `observability`:
+1. Deploy an **OpenTelemetry Collector** in namespace `observability`: Deployment and Service
+   `otel-collector` (image `otel/opentelemetry-collector-contrib` – 4.11 needs a contrib component),
+   configuration in the ConfigMap `otel-collector-config` under the key `config.yaml`:
    - Receiver: OTLP gRPC (4317) and HTTP (4318)
    - Processors: `batch`, `memory_limiter`
    - Exporters: OTLP to `jaeger.observability:4317` (TLS disabled) and `debug`
-2. Configure podinfo to send traces to the collector
-   (`--otel-service-name=podinfo`, env `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`).
+2. Configure the podinfo Deployment in `demo` to send traces to the collector
+   (`--otel-service-name=podinfo`, env `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` pointing to
+   `otel-collector.observability`).
 3. Generate requests and find the traces in the Jaeger UI under the service `podinfo`.
 
 ---
@@ -181,7 +183,7 @@ Explain: Why two windows per alert?
 📖 Docs: [Collector configuration (connectors)](https://opentelemetry.io/docs/collector/configuration/) · [spanmetrics connector](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/connector/spanmetricsconnector) · [API reference](https://prometheus-operator.dev/docs/api-reference/api/)
 
 Extend the OTel Collector from 4.5:
-1. Add the `spanmetrics` **connector**: it receives spans from the traces pipeline and turns
+1. Add the `spanmetrics` **connector** to `otel-collector-config`: it receives spans from the traces pipeline and turns
    them into metrics (requests, errors, duration).
 2. Export these metrics with the `prometheus` exporter on port `8889`.
 3. Expose the port through the service `otel-collector` and create a ServiceMonitor
