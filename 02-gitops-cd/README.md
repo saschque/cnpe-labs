@@ -137,6 +137,9 @@ The Application `broken-app` does not sync. Find and fix **all** errors until it
    `concurrencyPolicy: Forbid` and keeps the last 3 successful runs.
 4. Bonus: add a `retryStrategy` (limit 3, backoff) to one step.
 
+> 💡 Workflows run with the ServiceAccount `argo-workflow` that the Helm chart created – set
+> `spec.serviceAccountName: argo-workflow`, otherwise the pods fail with "forbidden".
+
 ---
 
 ## Task 2.9 – Progressive delivery with Flagger (canary) ⏱ 12 min
@@ -231,6 +234,9 @@ Create a `WorkflowTemplate` `coinflip` in namespace `argo`:
    (`when` with `{{steps.flip.outputs.result}}`).
 3. An exit handler (`onExit`) always prints `Workflow status: {{workflow.status}}`.
 4. Run the template three times and check in `argo get` which steps were skipped.
+
+> 💡 Workflows run with the ServiceAccount `argo-workflow` that the Helm chart created – set
+> `spec.serviceAccountName: argo-workflow`, otherwise the pods fail with "forbidden".
 
 ---
 
