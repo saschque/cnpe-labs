@@ -65,14 +65,18 @@ spec:
   port: 80
 ```
 
-1. Install the function `function-patch-and-transform`.
-2. Allow Crossplane to manage Deployments and Services (RBAC, aggregated ClusterRole).
-3. Create the XRD `webapps.platform.example.org` (namespaced, fields `image` (required),
+1. Install the function `function-patch-and-transform`
+   (package `xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform:v0.8.2`).
+2. Allow Crossplane to manage Deployments and Services: a ClusterRole with the label
+   `rbac.crossplane.io/aggregate-to-crossplane: "true"` is aggregated into Crossplane's own role.
+3. Create the XRD `webapps.platform.example.org` (Crossplane v2: `apiextensions.crossplane.io/v2`,
+   `scope: Namespaced`, kind `WebApp`, version `v1alpha1`; fields `image` (required),
    `replicas` (default 1), `port` (default 80); status field `url`).
 4. Create a Composition `webapp-basic` (pipeline mode) that creates a **Deployment** and a
-   **Service**. `image`, `replicas` and `port` are patched. Write the internal URL
+   **Service**, both named like the WebApp (e.g. `shop`). `image`, `replicas` and `port` are patched. Write the internal URL
    `http://<name>.<namespace>.svc` to `status.url`.
-5. Create the WebApp `shop` and check with `crossplane beta trace webapp shop -n team-a`.
+5. Create the namespace `team-a` and the WebApp `shop` above. Check with
+   `crossplane beta trace webapp shop -n team-a`.
 
 ---
 
@@ -83,7 +87,7 @@ spec:
 ```bash
 kubectl apply -f 03-platform-apis/solutions/3.4-broken-webapp.yaml
 ```
-The WebApp `broken` does not become `Ready`. Find the cause(s). Useful commands:
+Requires 3.3. The WebApp `broken` does not become `Ready`. Find the cause(s). Useful commands:
 `kubectl describe webapp`, `crossplane beta trace`, `kubectl get composition`,
 `kubectl -n crossplane-system logs deploy/crossplane`, `kubectl get functions`.
 
@@ -93,7 +97,8 @@ The WebApp `broken` does not become `Ready`. Find the cause(s). Useful commands:
 
 📖 Docs: [Operator pattern](https://kubernetes.io/docs/concepts/extend-kubernetes/operator/) · [kubectl explain](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_explain/) · [argocd-cmd-params-cm](https://argo-cd.readthedocs.io/en/stable/operator-manual/argocd-cmd-params-cm-yaml/)
 
-Crossplane, Argo CD, Flux, Kyverno … are all operators. Answer using `kubectl`:
+Crossplane, Argo CD, Flux, Kyverno … are all operators. Needs Argo CD (`./setup/install.sh argocd`)
+and, for the `webapp` part, 3.3. Answer using `kubectl`:
 1. Which CRDs does Argo CD ship? (`kubectl api-resources --api-group=argoproj.io`)
 2. Which controller reconciles `Application` objects, and which ServiceAccount does it run as?
 3. Which cluster-wide permissions does this ServiceAccount have? (`kubectl auth can-i --list --as=...`)
@@ -114,7 +119,13 @@ When a developer creates a namespace with the labels `platform.example.org/tenan
 - a `NetworkPolicy` `default-deny` (ingress)
 - a `RoleBinding` `team-edit` that gives the group `<team>-devs` the ClusterRole `edit`
 
-The generated resources should be kept in sync (`synchronize: true`).
+The generated resources should be kept in sync (`synchronize: true`). The name of the ClusterPolicy
+is up to you.
+
+> 💡 Kyverno may only generate resource kinds it has RBAC for. Give its background (and admission)
+> controller the rights via a ClusterRole with the labels
+> `rbac.kyverno.io/aggregate-to-background-controller: "true"` and
+> `rbac.kyverno.io/aggregate-to-admission-controller: "true"`.
 
 ---
 
@@ -124,11 +135,14 @@ The generated resources should be kept in sync (`synchronize: true`).
 
 Create a `WorkflowTemplate` `provision-tenant` in namespace `argo` with the parameters `team` and
 `cpu`. The workflow should:
-1. Create the namespace `tenant-<team>` with the labels from 3.6 (resource template, `action: create`)
+1. Create the namespace `tenant-<team>` with the labels from 3.6 plus the label
+   `requested-cpu: <cpu>` (resource template, `action: create`)
 2. Wait until the ResourceQuota exists (Kyverno generated it)
-3. Create the WebApp `welcome` (from 3.3) in the new namespace
+3. Create the WebApp `welcome` (from 3.3, image `nginx:1.27`) in the new namespace
 
-The workflow's ServiceAccount needs the right permissions for this – create them.
+The workflow's ServiceAccount needs the right permissions for this – create a ServiceAccount
+(name up to you) in `argo` with a ClusterRole/ClusterRoleBinding and use it in the template.
+Requires 3.3 and 3.6 (Crossplane, Kyverno and Argo Workflows at the same time – heavy on 8 GB).
 
 ---
 
@@ -164,7 +178,8 @@ Instead of replicas, developers should only specify a **size**.
    - also translates `size` into a memory request: small→`128Mi`, medium→`256Mi`, large→`512Mi`,
    - otherwise creates a Deployment and a Service like `webapp-basic`.
 3. Create the WebApp `catalog` (namespace `team-a`, image `nginx:1.27`, `size: medium`) that
-   selects the Composition **via the label selector** (not by name).
+   selects the Composition **via the label selector** (not by name) –
+   in Crossplane v2: `spec.crossplane.compositionSelector`.
 
 ---
 
@@ -198,7 +213,8 @@ Test with `kubectl apply --dry-run=server`.
 Crossplane packages (providers, functions, configurations) are rolled out through revisions.
 1. List the `FunctionRevision`s of `function-patch-and-transform`. Which one is active?
 2. Set `revisionActivationPolicy: Manual` on the function.
-3. Change the package version to a **different** available version. Check that a new,
+3. Change the package version to a **different** available version (e.g. `v0.11.3`, see the
+   GitHub releases of `crossplane-contrib/function-patch-and-transform`). Check that a new,
    **inactive** revision appears and the old one stays active.
 4. Activate the new revision manually. How would you roll back?
 
