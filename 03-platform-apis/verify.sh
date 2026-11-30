@@ -3,32 +3,59 @@ source "$(dirname "$0")/../setup/lib.sh"
 k() { kubectl "$@"; }
 TMPNS="verify-$$"
 
+CRD=databases.platform.example.org
+# try_db '<spec as flow YAML>' [version] → succeeds if the API server accepts the object (dry-run)
+try_db() { kubectl apply --dry-run=server -f - >/dev/null 2>&1 <<EOF
+apiVersion: platform.example.org/${2:-v1alpha1}
+kind: Database
+metadata: {name: verify-db, namespace: default}
+spec: $1
+EOF
+}
+crdjp() { k get crd $CRD -o jsonpath="$1"; }
+# rejected: only meaningful if the CRD exists (otherwise every apply fails)
+rejected() { k get crd $CRD >/dev/null 2>&1 && ! try_db "$@"; }
+
 section "3.1 Database CRD"
-check "CRD databases.platform.example.org exists" k get crd databases.platform.example.org
-eq "Short Name db" "db" k get crd databases.platform.example.org -o jsonpath='{.spec.names.shortNames[0]}'
-eq "Status subresource" "{}" k get crd databases.platform.example.org -o jsonpath='{.spec.versions[?(@.name=="v1alpha1")].subresources.status}'
-check "engine=oracle is rejected" bash -c "! kubectl apply --dry-run=server -f - <<'EOF'
+check "CRD $CRD exists" k get crd $CRD
+eq "Kind Database, plural databases, namespaced" "Database databases Namespaced" crdjp '{.spec.names.kind} {.spec.names.plural} {.spec.scope}'
+eq "Short name db" "db" crdjp '{.spec.names.shortNames[0]}'
+check "Category platform" bash -c "kubectl get crd $CRD -o jsonpath='{.spec.names.categories[*]}' | grep -qw platform"
+eq "Status subresource" "{}" crdjp '{.spec.versions[?(@.name=="v1alpha1")].subresources.status}'
+check "Printer columns ENGINE, VERSION, PHASE, AGE" bash -c \
+  "[[ \$(kubectl get crd $CRD -o json | jq -r '[.spec.versions[] | select(.name==\"v1alpha1\") | .additionalPrinterColumns[]?.name | ascii_upcase] | sort | join(\",\")') == AGE,ENGINE,PHASE,VERSION ]]"
+check "A valid Database is accepted" try_db '{engine: postgres, version: "16"}'
+eq "Defaults: storageGB 10, highAvailability false" "10 false" bash -c \
+  "kubectl apply --dry-run=server -o jsonpath='{.spec.storageGB} {.spec.highAvailability}' -f - <<'EOF'
 apiVersion: platform.example.org/v1alpha1
 kind: Database
-metadata: {name: t1, namespace: default}
-spec: {engine: oracle, version: '1'}
+metadata: {name: verify-db, namespace: default}
+spec: {engine: postgres, version: '16'}
 EOF"
-check "storageGB=500 is rejected" bash -c "! kubectl apply --dry-run=server -f - <<'EOF'
-apiVersion: platform.example.org/v1alpha1
-kind: Database
-metadata: {name: t2, namespace: default}
-spec: {engine: postgres, version: '16', storageGB: 500}
-EOF"
+check "engine=oracle is rejected" rejected '{engine: oracle, version: "1"}'
+check "storageGB=500 is rejected" rejected '{engine: postgres, version: "16", storageGB: 500}'
+check "Missing version is rejected" rejected '{engine: postgres}'
 
 section "3.2 CEL & versions"
-check "HA with 10 GB is rejected" bash -c "! kubectl apply --dry-run=server -f - <<'EOF'
+check "HA with 20 GB is accepted" try_db '{engine: postgres, version: "16", highAvailability: true, storageGB: 20}'
+check "HA with 10 GB is rejected" rejected '{engine: postgres, version: "16", highAvailability: true}'
+if active; then   # immutability can only be tested on an existing object
+  try_db '{engine: postgres, version: "16"}' && kubectl apply -f - >/dev/null 2>&1 <<'EOF'
 apiVersion: platform.example.org/v1alpha1
 kind: Database
-metadata: {name: t3, namespace: default}
-spec: {engine: postgres, version: '16', highAvailability: true}
-EOF"
-eq "v1beta1 served" "true" k get crd databases.platform.example.org -o jsonpath='{.spec.versions[?(@.name=="v1beta1")].served}'
-eq "v1alpha1 deprecated" "true" k get crd databases.platform.example.org -o jsonpath='{.spec.versions[?(@.name=="v1alpha1")].deprecated}'
+metadata: {name: verify-immutable, namespace: default}
+spec: {engine: postgres, version: "16"}
+EOF
+  check "engine cannot be changed after creation" bash -c \
+    "kubectl -n default get database verify-immutable >/dev/null 2>&1 &&
+     ! kubectl -n default patch database verify-immutable --type=merge -p '{\"spec\":{\"engine\":\"mysql\"}}' --dry-run=server >/dev/null 2>&1"
+  kubectl -n default delete database verify-immutable --ignore-not-found >/dev/null 2>&1
+fi
+eq "v1beta1 served, not storage" "true false" crdjp '{.spec.versions[?(@.name=="v1beta1")].served} {.spec.versions[?(@.name=="v1beta1")].storage}'
+eq "v1alpha1 is the storage version" "true" crdjp '{.spec.versions[?(@.name=="v1alpha1")].storage}'
+eq "v1alpha1 deprecated" "true" crdjp '{.spec.versions[?(@.name=="v1alpha1")].deprecated}'
+check "v1alpha1 has a deprecation warning" bash -c \
+  "[[ -n \$(kubectl get crd $CRD -o jsonpath='{.spec.versions[?(@.name==\"v1alpha1\")].deprecationWarning}') ]]"
 
 section "3.3 Crossplane WebApp"
 eq "XRD Established" "True" k get xrd webapps.platform.example.org -o jsonpath='{.status.conditions[?(@.type=="Established")].status}'
