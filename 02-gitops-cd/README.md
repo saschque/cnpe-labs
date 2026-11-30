@@ -156,6 +156,11 @@ Prerequisite: Istio + Prometheus + Flagger installed.
    `kubectl -n canary-demo describe canary podinfo`.
 5. How would you switch this to **blue/green**? (keyword `iterations`)
 
+> 💡 Flagger creates the services itself from `spec.service.port: 9898`. The metric checks need
+> traffic during the analysis – without it the canary fails with "no values found" and rolls back.
+> Use the Flagger `loadtester` (see the Istio tutorial) as a webhook, or run a curl loop against
+> `podinfo-canary.canary-demo:9898` while the rollout runs.
+
 ---
 
 # More exercises
