@@ -24,6 +24,8 @@ check "Category platform" bash -c "kubectl get crd $CRD -o jsonpath='{.spec.name
 eq "Status subresource" "{}" crdjp '{.spec.versions[?(@.name=="v1alpha1")].subresources.status}'
 check "Printer columns ENGINE, VERSION, PHASE, AGE" bash -c \
   "[[ \$(kubectl get crd $CRD -o json | jq -r '[.spec.versions[] | select(.name==\"v1alpha1\") | .additionalPrinterColumns[]?.name | ascii_upcase] | sort | join(\",\")') == AGE,ENGINE,PHASE,VERSION ]]"
+eq "Columns point to the right fields" ".spec.engine .spec.version .status.phase" bash -c \
+  "kubectl get crd $CRD -o json | jq -r '[.spec.versions[] | select(.name==\"v1alpha1\") | .additionalPrinterColumns[]? | select(.name | ascii_upcase | IN(\"ENGINE\",\"VERSION\",\"PHASE\")) | .jsonPath] | join(\" \")'"
 check "A valid Database is accepted" try_db '{engine: postgres, version: "16"}'
 eq "Defaults: storageGB 10, highAvailability false" "10 false" bash -c \
   "kubectl apply --dry-run=server -o jsonpath='{.spec.storageGB} {.spec.highAvailability}' -f - <<'EOF'
