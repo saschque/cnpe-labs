@@ -41,7 +41,8 @@ In namespace `shop`:
 
 📖 Docs: [Restricting access](https://linkerd.io/docs/tasks/restricting-access/) · [Automatic mTLS](https://linkerd.io/docs/features/automatic-mtls/) · [Authorization policy](https://linkerd.io/docs/reference/authorization-policy/)
 
-In case the exam uses Linkerd instead of Istio:
+In case the exam uses Linkerd instead of Istio (`./setup/install.sh linkerd` – don't run it next to
+Istio on 8 GB; uninstall Istio first):
 1. Inject Linkerd into the namespace `mesh-demo` (annotation).
 2. Check with `linkerd viz edges` / `linkerd diagnostics` or `linkerd check --proxy` that mTLS is active.
 3. Create a `Server` + `AuthorizationPolicy` + `MeshTLSAuthentication` that only allows clients
@@ -54,7 +55,7 @@ In case the exam uses Linkerd instead of Istio:
 📖 Docs: [RBAC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/) · [Service accounts](https://kubernetes.io/docs/tasks/configure-pod-container/configure-service-account/) · [kubectl create token](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_create/kubectl_create_token/)
 
 1. Create the ServiceAccount `deployer` in namespace `ci`.
-2. In the namespaces `gb-dev` and `gb-staging`, it may `get/list/patch/update` Deployments but
+2. In the namespaces `gb-dev` and `gb-staging` (create them if they don't exist from 2.2), it may `get/list/patch/update` Deployments but
    **not** delete them. Use **one** ClusterRole `deployment-updater` and two RoleBindings.
 3. It may read namespaces cluster-wide.
 4. Disable automatic token mounting for the ServiceAccount.
@@ -123,14 +124,14 @@ The kind cluster writes an API audit log (see `setup/audit-policy.yaml`).
 
 📖 Docs: [Trivy](https://trivy.dev/docs/latest/guide/) · [Syft](https://github.com/anchore/syft) · [Kyverno CLI](https://kyverno.io/docs/kyverno-cli/reference/kyverno/) · [Tekton pipelines](https://tekton.dev/docs/pipelines/pipelines/) · [Verify images](https://kyverno.io/docs/policy-types/cluster-policy/verify-images/overview/)
 
-Extend the Tekton pipeline from 2.7 (namespace `ci`) with:
+Create a Tekton pipeline `secure-pipeline` in namespace `ci` – based on `ci-pipeline` from 2.7 – with:
 1. Task `trivy-scan`: scans an image (parameter `image`) with `aquasec/trivy` and **fails**
    when `CRITICAL` vulnerabilities are found.
 2. Task `sbom`: uses `anchore/syft` to create an SBOM in **SPDX-JSON** format and stores it in
    the workspace under `sbom/`.
 3. Task `kyverno-test`: checks the manifests in the repo with the Kyverno CLI
    (`kyverno apply <policy> --resource <manifest>`) against `disallow-latest-tag`.
-4. Pipeline: `clone` → (`trivy-scan` ∥ `sbom` ∥ `kyverno-test`).
+4. Pipeline `secure-pipeline`: `clone` → (`trivy-scan` ∥ `sbom` ∥ `kyverno-test`).
 5. Bonus: enforce at runtime that images are signed (Kyverno `verifyImages`, Cosign).
 
 ---
