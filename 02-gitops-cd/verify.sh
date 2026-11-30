@@ -134,7 +134,7 @@ check "heads/tails run conditionally on the flip result" bash -c \
   "kubectl -n argo get workflowtemplate coinflip -o json | jq -e '[.spec.templates[].steps[]?[]? | select(.when != null and (.when | test(\"steps.flip.outputs.result\")))] | length == 2'"
 check "onExit handler prints the workflow status" bash -c \
   "kubectl -n argo get workflowtemplate coinflip -o json | jq -e '.spec.onExit as \$h | .spec.templates[] | select(.name == \$h) | tostring | test(\"workflow.status\")'"
-check "coinflip ran at least 3 times, at least one succeeded" bash -c \
-  "kubectl -n argo get wf -o json | jq -e '[.items[] | select(.spec.workflowTemplateRef.name == \"coinflip\")] | length >= 3 and (map(select(.status.phase == \"Succeeded\")) | length > 0)'"
+check "coinflip ran successfully at least 3 times" bash -c \
+  "kubectl -n argo get wf -o json | jq -e '[.items[] | select(.spec.workflowTemplateRef.name == \"coinflip\" and .status.phase == \"Succeeded\")] | length >= 3'"
 
 summary
