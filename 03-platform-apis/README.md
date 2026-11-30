@@ -137,7 +137,8 @@ The workflow's ServiceAccount needs the right permissions for this – create th
 📖 Docs: [RBAC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/)
 
 Developers in the group `team-a-devs` should, in namespace `team-a`,
-- be allowed to **create, update, delete and read** `webapps`,
+- be allowed to **create, update, delete and read** `webapps` (API group `platform.example.org`,
+  the platform API from 3.3),
 - only be allowed to **read** `deployments` and `services`.
 
 Create the `Role` `webapp-author` and a `RoleBinding`, and check both cases with `kubectl auth can-i`.
