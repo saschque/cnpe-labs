@@ -142,6 +142,10 @@ Developers in the group `team-a-devs` should, in namespace `team-a`,
 
 Create the `Role` `webapp-author` and a `RoleBinding`, and check both cases with `kubectl auth can-i`.
 
+> 💡 Without Crossplane, the `WebApp` CRD does not exist yet and `kubectl auth can-i … webapps` always
+> answers `no`. The Role still works – test it after 3.3, or check it with a `SubjectAccessReview`
+> (`kubectl create -f sar.yaml -o jsonpath='{.status.allowed}'`).
+
 ---
 
 # More exercises

@@ -84,9 +84,27 @@ check "At least one tenant-* namespace with WebApp welcome" bash -c \
   "kubectl get webapp -A --no-headers 2>/dev/null | grep -q '^tenant-.* welcome '"
 
 section "3.8 RBAC"
-eq "team-a-devs can create WebApps" "yes" k auth can-i create webapps.platform.example.org -n team-a --as=u --as-group=team-a-devs
-eq "team-a-devs can NOT create Deployments" "no" k auth can-i create deployments -n team-a --as=u --as-group=team-a-devs
-eq "team-a-devs can read Deployments" "yes" k auth can-i list deployments -n team-a --as=u --as-group=team-a-devs
+check "Role webapp-author exists in team-a" k -n team-a get role webapp-author
+can() { k auth can-i "$1" "$2" -n team-a --as=u --as-group=team-a-devs 2>/dev/null; }
+# WebApps via SubjectAccessReview – `kubectl auth can-i` says "no" while the WebApp CRD is not installed
+can_webapp() { kubectl create -o jsonpath='{.status.allowed}' -f - 2>/dev/null <<EOF
+apiVersion: authorization.k8s.io/v1
+kind: SubjectAccessReview
+spec:
+  user: u
+  groups: [team-a-devs]
+  resourceAttributes: {namespace: ${2:-team-a}, verb: $1, group: platform.example.org, resource: webapps}
+EOF
+}
+for v in create get update delete; do
+  eq "team-a-devs can $v WebApps" "true" can_webapp $v
+done
+for r in deployments services; do
+  eq "team-a-devs can read $r" "yes" can list $r
+  eq "team-a-devs can NOT create $r" "no" can create $r
+  eq "team-a-devs can NOT delete $r" "no" can delete $r
+done
+eq "No rights outside team-a" "false" can_webapp create default
 
 section "3.9 / 3.10 Size profiles"
 eq "Composition webapp-sized with label profile=sized" "sized" k get composition webapp-sized -o jsonpath='{.metadata.labels.profile}'
