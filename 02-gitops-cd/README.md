@@ -230,6 +230,8 @@ Start a run with `environment=dev` and check that `approve-prod` is listed in
 
 Create a `WorkflowTemplate` `coinflip` in namespace `argo`:
 1. Step `flip` (script template, image `alpine`) randomly prints `heads` or `tails`.
+   (In `sh`, `$((RANDOM % 2))` gives 0 or 1. The "Conditionals" docs page has a coin-flip
+   example you can adapt.)
 2. Then in parallel: `heads` only runs on `heads`, `tails` only on `tails`
    (`when` with `{{steps.flip.outputs.result}}`).
 3. An exit handler (`onExit`) always prints `Workflow status: {{workflow.status}}`.
