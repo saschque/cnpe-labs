@@ -12,14 +12,17 @@ check "legacy/sleep is rejected" bash -c "! kubectl -n legacy exec deploy/sleep 
 
 section "5.4 RBAC"
 eq "deployer can patch in gb-dev" "yes" k auth can-i patch deploy -n gb-dev --as=$SA
+eq "deployer can update in gb-staging" "yes" k auth can-i update deploy -n gb-staging --as=$SA
+check "One ClusterRole deployment-updater" k get clusterrole deployment-updater
 eq "deployer can NOT delete" "no" k auth can-i delete deploy -n gb-dev --as=$SA
 eq "deployer can NOT act in gb-prod" "no" k auth can-i patch deploy -n gb-prod --as=$SA
 eq "deployer can list namespaces" "yes" k auth can-i list ns --as=$SA
 eq "Token automount disabled" "false" k -n ci get sa deployer -o jsonpath='{.automountServiceAccountToken}'
 
 section "5.5 PSA"
+eq "secure-apps warn/audit=restricted" "restricted restricted" k get ns secure-apps -o jsonpath='{.metadata.labels.pod-security\.kubernetes\.io/warn} {.metadata.labels.pod-security\.kubernetes\.io/audit}'
 eq "secure-apps enforce=baseline" "baseline" k get ns secure-apps -o jsonpath='{.metadata.labels.pod-security\.kubernetes\.io/enforce}'
-check "Privileged pod is rejected" bash -c "! kubectl -n secure-apps run priv-test --dry-run=server --image=nginx --overrides='{\"spec\":{\"containers\":[{\"name\":\"p\",\"image\":\"nginx\",\"securityContext\":{\"privileged\":true}}]}}'"
+check "Privileged pod is rejected" bash -c "kubectl get ns secure-apps >/dev/null 2>&1 && ! kubectl -n secure-apps run priv-test --dry-run=server --image=nginx --overrides='{\"spec\":{\"containers\":[{\"name\":\"p\",\"image\":\"nginx\",\"securityContext\":{\"privileged\":true}}]}}'"
 
 section "5.6 Kyverno"
 for p in require-team-label disallow-latest-tag add-default-resources require-probes; do
@@ -38,6 +41,8 @@ for t in trivy-scan sbom kyverno-test; do
   check "Task $t exists" k -n ci get task $t
 done
 check "Pipeline secure-pipeline exists" k -n ci get pipeline secure-pipeline
+check "Scans run in parallel after clone" bash -c \
+  "kubectl -n ci get pipeline secure-pipeline -o json | jq -e '[.spec.tasks[] | select(.name != \"clone\") | (.runAfter // [])] | length == 3 and all(. == [\"clone\"])'"
 
 section "5.10 Istio egress"
 eq "Sidecar REGISTRY_ONLY" "REGISTRY_ONLY" k -n shop get sidecar default -o jsonpath='{.spec.outboundTrafficPolicy.mode}'
@@ -46,7 +51,8 @@ eq "example.com blocked (502)" "502" k -n shop exec deploy/sleep -c sleep -- cur
 
 section "5.11 Kyverno PSS"
 check "ClusterPolicy pss-restricted" k get clusterpolicy pss-restricted
-check "nginx pod in strict-apps rejected" bash -c "! kubectl -n strict-apps run pss-test --image=nginx:1.27 --dry-run=server"
+eq "strict-apps has label security=strict" "strict" k get ns strict-apps -o jsonpath='{.metadata.labels.security}'
+check "nginx pod in strict-apps rejected" bash -c "kubectl get ns strict-apps >/dev/null 2>&1 && ! kubectl -n strict-apps run pss-test --image=nginx:1.27 --dry-run=server"
 
 section "5.12 Gatekeeper mutation"
 check "Assign always-pull" k get assign always-pull
