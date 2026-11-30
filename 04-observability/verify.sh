@@ -8,15 +8,27 @@ eq "Interval 15s" "15s" k -n demo get servicemonitor podinfo -o jsonpath='{.spec
 
 section "4.2 PromQL"
 check "/tmp/promql.txt has ≥ 6 lines" bash -c '[[ $(grep -cv "^\s*$" /tmp/promql.txt) -ge 6 ]]'
+PROM=/api/v1/namespaces/monitoring/services/kps-kube-prometheus-stack-prometheus:9090/proxy/api/v1/query
+if active && [[ -s /tmp/promql.txt ]]; then
+  n=0
+  while IFS= read -r q; do
+    [[ -z "${q// }" ]] && continue; n=$((n+1))
+    check "Query $n is valid PromQL" bash -c "kubectl get --raw \"$PROM?query=\$(jq -rn --arg q \"\$1\" '\$q|@uri')\" | jq -e '.status == \"success\"'" _ "$q"
+  done < /tmp/promql.txt
+fi
 
 section "4.3 PrometheusRule"
 check "PrometheusRule platform-alerts exists" k -n monitoring get prometheusrule platform-alerts
 eq "Alert PodCrashLooping critical" "critical" k -n monitoring get prometheusrule platform-alerts \
   -o jsonpath='{.spec.groups[*].rules[?(@.alert=="PodCrashLooping")].labels.severity}'
+eq "Alert HighErrorRate warning" "warning" k -n monitoring get prometheusrule platform-alerts \
+  -o jsonpath='{.spec.groups[*].rules[?(@.alert=="HighErrorRate")].labels.severity}'
 check "Recording rule present" bash -c "kubectl -n monitoring get prometheusrule platform-alerts -o yaml | grep -q 'record: namespace:container_cpu_usage:sum_rate5m'"
 
 section "4.4 Dashboard"
 eq "ConfigMap with grafana_dashboard=1" "1" k -n monitoring get cm podinfo-dashboard -o jsonpath='{.metadata.labels.grafana_dashboard}'
+check "Dashboard JSON titled Podinfo with ≥ 2 panels" bash -c \
+  "kubectl -n monitoring get cm podinfo-dashboard -o json | jq -e '.data | to_entries | map(select(.key | endswith(\".json\")) | .value | fromjson) | any(.title == \"Podinfo\" and ((.panels // []) | length) >= 2)'"
 
 section "4.5 OTel"
 eq "otel-collector available" "1" k -n observability get deploy otel-collector -o jsonpath='{.status.availableReplicas}'
@@ -32,14 +44,26 @@ check "s5-frontend answers on port 80" kubectl -n default run curl-verify --rm -
 
 section "4.8 PodMonitor"
 check "PodMonitor podinfo-pods exists" k -n demo get podmonitor podinfo-pods
+eq "PodMonitor port http-metrics, every 30s" "http-metrics 30s" k -n demo get podmonitor podinfo-pods -o jsonpath='{.spec.podMetricsEndpoints[0].port} {.spec.podMetricsEndpoints[0].interval}'
+check "PodMonitor copies pod label app to application" bash -c \
+  "kubectl -n demo get podmonitor podinfo-pods -o json | jq -e '[.spec.podMetricsEndpoints[0].relabelings[]? | select(.targetLabel == \"application\") | .sourceLabels[]?] | index(\"__meta_kubernetes_pod_label_app\") != null'"
 eq "Container port is named http-metrics" "http-metrics" k -n demo get deploy podinfo -o jsonpath='{.spec.template.spec.containers[0].ports[0].name}'
 
 section "4.9 Logs"
 check "/tmp/error-count.txt is a number > 0" bash -c '[[ $(cat /tmp/error-count.txt) =~ ^[0-9]+$ && $(cat /tmp/error-count.txt) -gt 0 ]]'
-check "/tmp/noisy-pod.txt names a chatty pod" bash -c "kubectl -n logs-demo get pod \$(cat /tmp/noisy-pod.txt)"
+# the noisiest pod keeps its error rate, so recompute and compare (ties are fine)
+check "/tmp/noisy-pod.txt names the pod with the most errors" bash -c '
+  p=$(tr -d "[:space:]" < /tmp/noisy-pod.txt); p=${p#pod/}; [[ -n "$p" ]] || exit 1
+  declare -A c; max=0
+  for q in $(kubectl -n logs-demo get pods -l app=chatty -o jsonpath="{.items[*].metadata.name}"); do
+    c[$q]=$(kubectl -n logs-demo logs "$q" -c app --since=10m | grep -c ERROR); (( c[$q] > max )) && max=${c[$q]}
+  done
+  [[ -n "${c[$p]}" && ${c[$p]} -eq $max ]]' 
 
 section "4.10 SLO"
 check "Recording rule ratio_rate1h" bash -c "kubectl -n monitoring get prometheusrule podinfo-slo -o yaml | grep -q 'sli:podinfo_errors:ratio_rate1h'"
+eq "Slow-burn alert warning" "warning" k -n monitoring get prometheusrule podinfo-slo \
+  -o jsonpath='{.spec.groups[*].rules[?(@.alert=="PodinfoErrorBudgetBurnSlow")].labels.severity}'
 eq "Fast-burn alert critical" "critical" k -n monitoring get prometheusrule podinfo-slo \
   -o jsonpath='{.spec.groups[*].rules[?(@.alert=="PodinfoErrorBudgetBurnFast")].labels.severity}'
 
