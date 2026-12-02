@@ -47,10 +47,15 @@ Extend the CRD from 3.1:
 
 ---
 
-## Task 3.3 – Crossplane: your own platform API with a Composition ⏱ 15 min
+## Task 3.3 – Crossplane: a Composition for the platform API ⏱ 10 min
 
 📖 Docs: [XRDs](https://docs.crossplane.io/latest/composition/composite-resource-definitions/) · [Compositions](https://docs.crossplane.io/latest/composition/compositions/) · [Patch & transform](https://docs.crossplane.io/latest/guides/function-patch-and-transform/)
 
+The platform team has already installed the function, the RBAC and the **XRD** (the `WebApp` API):
+```bash
+kubectl apply -f 03-platform-apis/solutions/3.3-setup.yaml
+kubectl get xrd ; kubectl explain webapp.spec       # fields: image, replicas (default 1), port (default 80)
+```
 Developers should be able to order a web app with a single object:
 
 ```yaml
@@ -65,18 +70,14 @@ spec:
   port: 80
 ```
 
-1. Install the function `function-patch-and-transform`
-   (package `xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform:v0.8.2`).
-2. Allow Crossplane to manage Deployments and Services: a ClusterRole with the label
-   `rbac.crossplane.io/aggregate-to-crossplane: "true"` is aggregated into Crossplane's own role.
-3. Create the XRD `webapps.platform.example.org` (Crossplane v2: `apiextensions.crossplane.io/v2`,
-   `scope: Namespaced`, kind `WebApp`, version `v1alpha1`; fields `image` (required),
-   `replicas` (default 1), `port` (default 80); status field `url`).
-4. Create a Composition `webapp-basic` (pipeline mode) that creates a **Deployment** and a
-   **Service**, both named like the WebApp (e.g. `shop`). `image`, `replicas` and `port` are patched. Write the internal URL
-   `http://<name>.<namespace>.svc` to `status.url`.
-5. Create the namespace `team-a` and the WebApp `shop` above. Check with
-   `crossplane beta trace webapp shop -n team-a`.
+1. Create a Composition `webapp-basic` (pipeline mode, function `function-patch-and-transform`) for
+   `WebApp` that creates a **Deployment** and a **Service**, both named like the WebApp (e.g. `shop`).
+   `image`, `replicas` and `port` are patched from the WebApp.
+2. Write the internal URL `http://<name>.<namespace>.svc` to the WebApp's `status.url`.
+3. Create the WebApp `shop` above and check with `crossplane beta trace webapp shop -n team-a`.
+
+> 💡 Build it in small steps: first only the Deployment with the `image` patch, create `shop`, check
+> with `trace` – then add the other patches, the Service and the URL.
 
 ---
 
