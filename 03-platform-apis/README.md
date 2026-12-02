@@ -211,12 +211,19 @@ Test with `kubectl apply --dry-run=server`.
 📖 Docs: [Functions](https://docs.crossplane.io/latest/packages/functions/) · [Providers (revisions)](https://docs.crossplane.io/latest/packages/providers/)
 
 Crossplane packages (providers, functions, configurations) are rolled out through revisions.
-1. List the `FunctionRevision`s of `function-patch-and-transform`. Which one is active?
+1. List the `FunctionRevision`s of `function-patch-and-transform` (`kubectl get functionrevisions`).
+   Which one is active (column `STATE`)?
 2. Set `revisionActivationPolicy: Manual` on the function.
 3. Change the package version to a **different** available version (e.g. `v0.11.3`, see the
-   GitHub releases of `crossplane-contrib/function-patch-and-transform`). Check that a new,
-   **inactive** revision appears and the old one stays active.
-4. Activate the new revision manually. How would you roll back?
+   GitHub releases of `crossplane-contrib/function-patch-and-transform`). Watch the revisions:
+   a new one appears, but Crossplane does **not** activate it.
+4. Activate the new revision manually (`spec.desiredState: Active` on the `FunctionRevision`)
+   until the function is `HEALTHY` again. How would you roll back?
+
+> ⚠️ Do 3.12 **last** in this domain. With Crossplane 2.x, after switching to `Manual` and
+> changing the version, **no** revision is active until you activate one – every Composition that
+> uses the function (3.3, 3.9) stops working in the meantime. That's exactly the risk of manual
+> activation in production.
 
 ---
 
