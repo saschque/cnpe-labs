@@ -124,5 +124,8 @@ EOT"
 section "3.12 Package lifecycle"
 eq "revisionActivationPolicy=Manual" "Manual" k get function function-patch-and-transform -o jsonpath='{.spec.revisionActivationPolicy}'
 check "At least 2 FunctionRevisions" bash -c "[[ \$(kubectl get functionrevisions --no-headers | grep -c patch-and-transform) -ge 2 ]]"
+check "Exactly one active revision and the function is healthy again" bash -c \
+  "[[ \$(kubectl get functionrevisions -o json | jq '[.items[] | select(.spec.packageImage // .spec.image | test(\"patch-and-transform\")) | select(.spec.desiredState == \"Active\")] | length') -eq 1 &&
+     \$(kubectl get function function-patch-and-transform -o jsonpath='{.status.conditions[?(@.type==\"Healthy\")].status}') == True ]]"
 
 summary
