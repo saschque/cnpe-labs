@@ -1,0 +1,78 @@
+# SETUP for task 3.3 – the platform team already did this part:
+#   function-patch-and-transform, RBAC for Deployments/Services, the XRD (the WebApp API)
+#   and the namespace team-a. Your job is the Composition (see README, task 3.3).
+# Explore it:  kubectl get xrd ; kubectl explain webapp.spec ; kubectl get function
+apiVersion: pkg.crossplane.io/v1
+kind: Function
+metadata:
+  name: function-patch-and-transform
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform:v0.8.2
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: crossplane-compose-workloads
+  labels:
+    rbac.crossplane.io/aggregate-to-crossplane: 'true'
+rules:
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  verbs:
+  - '*'
+- apiGroups:
+  - ''
+  resources:
+  - services
+  verbs:
+  - '*'
+---
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: webapps.platform.example.org
+spec:
+  scope: Namespaced
+  group: platform.example.org
+  names:
+    kind: WebApp
+    plural: webapps
+  versions:
+  - name: v1alpha1
+    served: true
+    referenceable: true
+    additionalPrinterColumns:
+    - name: URL
+      type: string
+      jsonPath: .status.url
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          spec:
+            type: object
+            required:
+            - image
+            properties:
+              image:
+                type: string
+              replicas:
+                type: integer
+                default: 1
+                minimum: 1
+                maximum: 10
+              port:
+                type: integer
+                default: 80
+          status:
+            type: object
+            properties:
+              url:
+                type: string
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-a
