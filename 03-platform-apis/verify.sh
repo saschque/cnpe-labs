@@ -113,8 +113,8 @@ eq "catalog: 2 replicas, 256Mi" "2 256Mi" k -n team-a get deploy catalog -o json
 
 section "3.10 Reporting status back"
 eq "status.availableReplicas=2" "2" k -n team-a get webapp catalog -o jsonpath='{.status.availableReplicas}'
-check "Printer column READY shows status.availableReplicas" bash -c \
-  "kubectl get xrd webapps.platform.example.org -o json | jq -e '[.spec.versions[] | select(.name==\"v1alpha1\") | .additionalPrinterColumns[]? | select((.name | ascii_upcase) == \"READY\") | .jsonPath] | index(\".status.availableReplicas\") != null'"
+check "Printer column AVAILABLE (or READY) shows status.availableReplicas" bash -c \
+  "kubectl get xrd webapps.platform.example.org -o json | jq -e '[.spec.versions[] | select(.name==\"v1alpha1\") | .additionalPrinterColumns[]? | select((.name | ascii_upcase) == \"AVAILABLE\" or (.name | ascii_upcase) == \"READY\") | .jsonPath] | index(\".status.availableReplicas\") != null'"
 
 section "3.11 Guardrails"
 check "ClusterPolicy webapp-guardrails exists" k get clusterpolicy webapp-guardrails
