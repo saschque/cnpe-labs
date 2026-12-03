@@ -106,11 +106,15 @@ for r in deployments services; do
 done
 eq "No rights outside team-a" "false" can_webapp create default
 
-section "3.9 / 3.10 Size profiles"
+section "3.9 Size profiles"
 eq "Composition webapp-sized with label profile=sized" "sized" k get composition webapp-sized -o jsonpath='{.metadata.labels.profile}'
 eq "catalog uses the selector" "sized" k -n team-a get webapp catalog -o jsonpath='{.spec.crossplane.compositionSelector.matchLabels.profile}'
 eq "catalog: 2 replicas, 256Mi" "2 256Mi" k -n team-a get deploy catalog -o jsonpath='{.spec.replicas} {.spec.template.spec.containers[0].resources.requests.memory}'
+
+section "3.10 Reporting status back"
 eq "status.availableReplicas=2" "2" k -n team-a get webapp catalog -o jsonpath='{.status.availableReplicas}'
+check "Printer column READY shows status.availableReplicas" bash -c \
+  "kubectl get xrd webapps.platform.example.org -o json | jq -e '[.spec.versions[] | select(.name==\"v1alpha1\") | .additionalPrinterColumns[]? | select((.name | ascii_upcase) == \"READY\") | .jsonPath] | index(\".status.availableReplicas\") != null'"
 
 section "3.11 Guardrails"
 check "ClusterPolicy webapp-guardrails exists" k get clusterpolicy webapp-guardrails
