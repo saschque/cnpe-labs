@@ -189,8 +189,8 @@ Instead of replicas, developers should only specify a **size**.
 📖 Docs: [Patch & transform](https://docs.crossplane.io/latest/guides/function-patch-and-transform/) · [XRDs](https://docs.crossplane.io/latest/composition/composite-resource-definitions/)
 
 Extend `webapp-sized` so that the Deployment's `status.availableReplicas` ends up in the WebApp's
-`status.availableReplicas` (`ToCompositeFieldPath`). Add a printer column `READY` for it to the
-XRD. Check with `kubectl -n team-a get webapp catalog`.
+`status.availableReplicas` (`ToCompositeFieldPath`). Add a printer column `AVAILABLE` for it to the
+XRD (not `READY` – Crossplane already shows its own `READY` column for the Ready condition). Check with `kubectl -n team-a get webapp catalog`.
 
 ---
 
