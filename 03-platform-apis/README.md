@@ -138,11 +138,16 @@ Create a `WorkflowTemplate` `provision-tenant` in namespace `argo` with the para
 `cpu`. The workflow should:
 1. Create the namespace `tenant-<team>` with the labels from 3.6 plus the label
    `requested-cpu: <cpu>` (resource template, `action: create`)
-2. Wait until the ResourceQuota exists (Kyverno generated it)
+2. Wait until the ResourceQuota `tenant-quota` exists (Kyverno generated it) – e.g. a resource
+   template with `action: get` plus a `retryStrategy`
 3. Create the WebApp `welcome` (from 3.3, image `nginx:1.27`) in the new namespace
 
 The workflow's ServiceAccount needs the right permissions for this – create a ServiceAccount
 (name up to you) in `argo` with a ClusterRole/ClusterRoleBinding and use it in the template.
+
+> 💡 Besides namespaces, resourcequotas and webapps, the ServiceAccount also needs `create`/`patch`
+> on `workflowtaskresults` (API group `argoproj.io`) – the Argo executor writes step results with it.
+> Without it every step fails with "forbidden" (you saw that error in 2.8 with the `default` SA).
 Requires 3.3 and 3.6 (Crossplane, Kyverno and Argo Workflows at the same time – heavy on 8 GB).
 
 ---
