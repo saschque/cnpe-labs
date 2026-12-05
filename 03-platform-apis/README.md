@@ -119,6 +119,8 @@ When a developer creates a namespace with the labels `platform.example.org/tenan
 - a `ResourceQuota` `tenant-quota` (requests.cpu 2, requests.memory 4Gi)
 - a `NetworkPolicy` `default-deny` (ingress)
 - a `RoleBinding` `team-edit` that gives the group `<team>-devs` the ClusterRole `edit`
+- a `LimitRange` `tenant-defaults` with container default requests `100m` CPU / `128Mi` memory
+  (because of the quota, every pod must specify requests – the defaults fill them in)
 
 The generated resources should be kept in sync (`synchronize: true`). The name of the ClusterPolicy
 is up to you.
@@ -140,7 +142,8 @@ Create a `WorkflowTemplate` `provision-tenant` in namespace `argo` with the para
    `requested-cpu: <cpu>` (resource template, `action: create`)
 2. Wait until the ResourceQuota `tenant-quota` exists (Kyverno generated it) – e.g. a resource
    template with `action: get` plus a `retryStrategy`
-3. Create the WebApp `welcome` (from 3.3, image `nginx:1.27`) in the new namespace
+3. Create the WebApp `welcome` (from 3.3, image `nginx:1.27`) in the new namespace – it must become
+   `Ready` (if its pods are rejected by the quota, check the LimitRange from 3.6)
 
 The workflow's ServiceAccount needs the right permissions for this – create a ServiceAccount
 (name up to you) in `argo` with a ClusterRole/ClusterRoleBinding and use it in the template.
