@@ -121,12 +121,23 @@ check "Printer column AVAILABLE (or READY) shows status.availableReplicas" bash 
 
 section "3.11 Guardrails"
 check "ClusterPolicy webapp-guardrails exists" k get clusterpolicy webapp-guardrails
-check "WebApp with :latest is rejected" bash -c "! kubectl apply --dry-run=server -f - <<'EOT'
+# try_webapp <namespace> '<spec>' → succeeds if the API server (incl. Kyverno) accepts it
+try_webapp() { kubectl apply --dry-run=server -f - >/dev/null 2>&1 <<EOF
 apiVersion: platform.example.org/v1alpha1
 kind: WebApp
-metadata: {name: latest-test, namespace: team-a}
-spec: {image: 'nginx:latest'}
-EOT"
+metadata: {name: guardrail-test, namespace: $1}
+spec: $2
+EOF
+}
+if active; then
+  DEVNS="verify-dev-$$"; k create ns $DEVNS >/dev/null 2>&1 && k label ns $DEVNS env=dev >/dev/null 2>&1
+  check "dev: a valid WebApp is accepted (2 replicas, small)" try_webapp $DEVNS '{image: nginx:1.27, replicas: 2, size: small}'
+  check "dev: 3 replicas are rejected" bash -c "$(declare -f try_webapp); ! try_webapp $DEVNS '{image: nginx:1.27, replicas: 3}'"
+  check "dev: size large is rejected" bash -c "$(declare -f try_webapp); ! try_webapp $DEVNS '{image: nginx:1.27, replicas: 1, size: large}'"
+  check "outside dev: 5 replicas are allowed" try_webapp team-a '{image: nginx:1.27, replicas: 5}'
+  check "everywhere: :latest is rejected" bash -c "$(declare -f try_webapp); kubectl get ns team-a >/dev/null 2>&1 && ! try_webapp team-a '{image: \"nginx:latest\"}'"
+  k delete ns $DEVNS --wait=false >/dev/null 2>&1
+fi
 
 section "3.12 Package lifecycle"
 eq "revisionActivationPolicy=Manual" "Manual" k get function function-patch-and-transform -o jsonpath='{.spec.revisionActivationPolicy}'
