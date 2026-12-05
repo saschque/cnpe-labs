@@ -76,6 +76,7 @@ if active; then   # creates throwaway namespaces – only when this section is s
 fi
 check "Quota generated" k -n "$TMPNS" get resourcequota tenant-quota
 check "NetworkPolicy generated" k -n "$TMPNS" get networkpolicy default-deny
+eq "LimitRange with default CPU request generated" "100m" k -n "$TMPNS" get limitrange tenant-defaults -o jsonpath='{.spec.limits[0].defaultRequest.cpu}'
 eq "RoleBinding for verify-devs" "verify-devs" k -n "$TMPNS" get rolebinding team-edit -o jsonpath='{.subjects[0].name}'
 check "Namespace without tenant label gets nothing" bash -c \
   "[[ -z \$(kubectl -n $TMPNS-plain get resourcequota,networkpolicy,rolebinding -o name 2>/dev/null | grep -E 'tenant-quota|default-deny|team-edit') ]]"
@@ -85,6 +86,8 @@ section "3.7 Self-service workflow"
 check "WorkflowTemplate provision-tenant exists" k -n argo get workflowtemplate provision-tenant
 check "At least one tenant-* namespace with WebApp welcome" bash -c \
   "kubectl get webapp -A --no-headers 2>/dev/null | grep -q '^tenant-.* welcome '"
+check "A WebApp welcome in a tenant-* namespace is Ready" bash -c \
+  "kubectl get webapp -A -o json | jq -e '[.items[] | select(.metadata.name == \"welcome\" and (.metadata.namespace | startswith(\"tenant-\"))) | select(any(.status.conditions[]?; .type == \"Ready\" and .status == \"True\"))] | length > 0'"
 
 section "3.8 RBAC"
 check "Role webapp-author exists in team-a" k -n team-a get role webapp-author
