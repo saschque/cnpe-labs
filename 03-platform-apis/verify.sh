@@ -69,14 +69,17 @@ section "3.4 Crossplane Troubleshooting"
 eq "WebApp broken Ready" "True" k -n team-a get webapp broken -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}'
 
 section "3.6 Kyverno generate"
-if active; then   # creates a throwaway namespace – only when this section is selected
+if active; then   # creates throwaway namespaces – only when this section is selected
   k create ns "$TMPNS" >/dev/null 2>&1 && k label ns "$TMPNS" platform.example.org/tenant=true team=verify >/dev/null 2>&1
+  k create ns "$TMPNS-plain" >/dev/null 2>&1     # without the tenant label: must get nothing
   sleep 8
 fi
 check "Quota generated" k -n "$TMPNS" get resourcequota tenant-quota
 check "NetworkPolicy generated" k -n "$TMPNS" get networkpolicy default-deny
 eq "RoleBinding for verify-devs" "verify-devs" k -n "$TMPNS" get rolebinding team-edit -o jsonpath='{.subjects[0].name}'
-active && k delete ns "$TMPNS" --wait=false >/dev/null 2>&1
+check "Namespace without tenant label gets nothing" bash -c \
+  "[[ -z \$(kubectl -n $TMPNS-plain get resourcequota,networkpolicy,rolebinding -o name 2>/dev/null | grep -E 'tenant-quota|default-deny|team-edit') ]]"
+active && k delete ns "$TMPNS" "$TMPNS-plain" --wait=false >/dev/null 2>&1
 
 section "3.7 Self-service workflow"
 check "WorkflowTemplate provision-tenant exists" k -n argo get workflowtemplate provision-tenant
