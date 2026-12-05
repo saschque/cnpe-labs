@@ -12,6 +12,9 @@ rules:
   - apiGroups: [""]
     resources: ["resourcequotas"]
     verbs: ["create", "update", "patch", "delete", "get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["limitranges"]
+    verbs: ["create", "update", "patch", "delete", "get", "list", "watch"]
   - apiGroups: ["networking.k8s.io"]
     resources: ["networkpolicies"]
     verbs: ["create", "update", "patch", "delete", "get", "list", "watch"]
@@ -94,9 +97,33 @@ spec:
             - apiGroup: rbac.authorization.k8s.io
               kind: Group
               name: "{{request.object.metadata.labels.team}}-devs"
+    - name: limitrange
+      match:
+        any:
+          - resources:
+              kinds: ["Namespace"]
+              selector:
+                matchLabels:
+                  platform.example.org/tenant: "true"
+      generate:
+        apiVersion: v1
+        kind: LimitRange
+        name: tenant-defaults
+        namespace: "{{request.object.metadata.name}}"
+        synchronize: true
+        data:
+          spec:
+            limits:
+              - type: Container
+                defaultRequest: {cpu: 100m, memory: 128Mi}
+                default: {cpu: 500m, memory: 512Mi}
 # Test:
 #   kubectl create ns demo-tenant
 #   kubectl label ns demo-tenant platform.example.org/tenant=true team=blue
 #   (a label change = UPDATE; generate triggers on CREATE and UPDATE by default)
-#   kubectl -n demo-tenant get resourcequota,networkpolicy,rolebinding
+#   kubectl -n demo-tenant get resourcequota,networkpolicy,rolebinding,limitrange
 #   kubectl get updaterequests -n kyverno     # when things go wrong
+#
+# Why the LimitRange: once a quota limits requests.cpu, every pod MUST specify a CPU request,
+# otherwise it is rejected ("must specify requests.cpu"). The defaults fill that in – e.g. for
+# the Crossplane WebApps in 3.7, whose Deployments set no CPU request.
