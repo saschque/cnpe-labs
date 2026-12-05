@@ -57,7 +57,10 @@ install_crossplane() {
 install_kyverno() {
   helm_repo kyverno https://kyverno.github.io/kyverno/
   helm repo update kyverno
-  helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace --wait
+  # Pinned: Kyverno 1.20 (chart 3.10) no longer accepts kyverno.io/v1 ClusterPolicy objects.
+  # The exercises use ClusterPolicy, so stay on 1.19 (chart 3.9.x). Override with KYVERNO_CHART=...
+  helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace \
+    --version "${KYVERNO_CHART:-3.9.2}" --wait
 }
 
 install_gatekeeper() {
