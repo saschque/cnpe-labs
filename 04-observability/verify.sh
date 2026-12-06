@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 source "$(dirname "$0")/../setup/lib.sh"
 k() { kubectl "$@"; }
+PROM=/api/v1/namespaces/monitoring/services/kps-kube-prometheus-stack-prometheus:9090/proxy/api/v1/query
+# target_up <scrapePool prefix> → Prometheus actually scrapes it and the target is up
+target_up() { kubectl get --raw "${PROM%/query}/targets?state=active" 2>/dev/null \
+  | jq -e --arg p "$1" '[.data.activeTargets[] | select(.scrapePool | startswith($p)) | .health] | length > 0 and all(. == "up")' >/dev/null; }
 
 section "4.1 ServiceMonitor"
 check "ServiceMonitor podinfo exists" k -n demo get servicemonitor podinfo
 eq "Interval 15s" "15s" k -n demo get servicemonitor podinfo -o jsonpath='{.spec.endpoints[0].interval}'
+check "Prometheus scrapes podinfo via the ServiceMonitor (target up)" target_up serviceMonitor/demo/podinfo/
 
 section "4.2 PromQL"
 check "/tmp/promql.txt has ≥ 6 lines" bash -c '[[ $(grep -cv "^\s*$" /tmp/promql.txt) -ge 6 ]]'
-PROM=/api/v1/namespaces/monitoring/services/kps-kube-prometheus-stack-prometheus:9090/proxy/api/v1/query
 if active && [[ -s /tmp/promql.txt ]]; then
   n=0
   while IFS= read -r q; do
@@ -44,6 +48,7 @@ check "s5-frontend answers on port 80" kubectl -n default run curl-verify --rm -
 
 section "4.8 PodMonitor"
 check "PodMonitor podinfo-pods exists" k -n demo get podmonitor podinfo-pods
+check "Prometheus scrapes the pods via the PodMonitor (target up)" target_up podMonitor/demo/podinfo-pods/
 eq "PodMonitor port http-metrics, every 30s" "http-metrics 30s" k -n demo get podmonitor podinfo-pods -o jsonpath='{.spec.podMetricsEndpoints[0].port} {.spec.podMetricsEndpoints[0].interval}'
 check "PodMonitor copies pod label app to application" bash -c \
   "kubectl -n demo get podmonitor podinfo-pods -o json | jq -e '[.spec.podMetricsEndpoints[0].relabelings[]? | select(.targetLabel == \"application\") | .sourceLabels[]?] | index(\"__meta_kubernetes_pod_label_app\") != null'"

@@ -1,4 +1,5 @@
 # Shared helpers for the mock exam verify.sh scripts.
+export PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bin:$PATH"   # jq wrapper (see setup/bin/jq)
 # Usage in a script:
 #   source "$(dirname "$0")/../../setup/exam-lib.sh"
 #   t1() { ...; }   # one check function per task, exit code 0 = passed
