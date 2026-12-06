@@ -14,10 +14,41 @@ check "Prometheus scrapes podinfo via the ServiceMonitor (target up)" target_up 
 section "4.2 PromQL"
 check "/tmp/promql.txt has ≥ 6 lines" bash -c '[[ $(grep -cv "^\s*$" /tmp/promql.txt) -ge 6 ]]'
 if active && [[ -s /tmp/promql.txt ]]; then
+  # reference queries (same meaning as solutions/4.2-promql.md); each of your lines is compared
+  # with its reference, evaluated at the same moment: grouping labels, number of series, values.
+  # podinfo is scraped twice after 4.8 (ServiceMonitor job "podinfo" + PodMonitor) – count it once.
+  REF=(
+    'sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=""}[5m]))'
+    'sum by (pod) (container_memory_working_set_bytes{namespace="demo", container!=""})'
+    'topk(5, increase(kube_pod_container_status_restarts_total[1h]))'
+    'sum by (status) (rate(http_requests_total{namespace="demo", job="podinfo"}[5m]))'
+    'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="demo", job="podinfo"}[5m])))'
+    'sum by (namespace) (kube_pod_status_phase{phase!="Running"}) / sum by (namespace) (kube_pod_status_phase)'
+  )
+  TOL=(0.02 0.02 0.02 0.02 0.10 0.02)   # a quantile from both podinfo scrape jobs may differ a bit
+  NAMES=("CPU per namespace" "memory per pod in demo" "top 5 restarts" "request rate per status" "p95 latency" "share of non-running pods")
+  T=$(date +%s)
+  q() { kubectl get --raw "$PROM?time=$T&query=$(jq -rn --arg q "$1" '$q|@uri')" 2>/dev/null; }
+  # signature: grouping label keys per series + sorted values
+  sig='if .status != "success" then {err: true} else {keys: ([.data.result[] | .metric | del(.__name__) | keys] | unique),
+       vals: ([.data.result[] | .value[1] | tonumber] | sort)} end'
   n=0
-  while IFS= read -r q; do
-    [[ -z "${q// }" ]] && continue; n=$((n+1))
-    check "Query $n is valid PromQL and returns data" bash -c "kubectl get --raw \"$PROM?query=\$(jq -rn --arg q \"\$1\" '\$q|@uri')\" | jq -e '.status == \"success\" and (.data.result | length) > 0'" _ "$q"
+  while IFS= read -r line; do
+    [[ -z "${line// }" ]] && continue
+    (( n >= 6 )) && break
+    want=$(q "${REF[$n]}" | jq -c "$sig"); got=$(q "$line" | jq -c "$sig")
+    verdict=$(jq -rn --argjson tol "${TOL[$n]}" --argjson w "${want:-{\"err\":true\}}" --argjson g "${got:-{\"err\":true\}}" '
+      def close(a; b): ((a - b) | fabs) <= ([$tol * ((a | fabs) + (b | fabs)) / 2, 1e-9] | max);
+      if $g.err then "invalid PromQL"
+      elif ($g.vals | length) == 0 then "returns no data"
+      elif $g.keys != $w.keys then "grouped by \($g.keys | map(if length == 0 then "(no labels)" else join(",") end) | join(" / ")) – expected by \($w.keys | map(join(",")) | join(" / "))"
+      elif ($g.vals | length) != ($w.vals | length) then "\($g.vals | length) series – expected \($w.vals | length)"
+      elif ([range($w.vals | length)] | all(. as $i | close($g.vals[$i]; $w.vals[$i]))) then "ok"
+      else ([range($w.vals | length)] | map(select(close($g.vals[.]; $w.vals[.]) | not)) | .[0]) as $i
+        | "values differ from the expected result (e.g. \($g.vals[$i]) instead of \($w.vals[$i]) – counted twice? filtered correctly?)" end')
+    n=$((n+1))
+    if [[ "$verdict" == ok ]]; then pass "Query $n (${NAMES[$((n-1))]}) gives the expected result"
+    else fail "Query $n (${NAMES[$((n-1))]}): $verdict"; fi
   done < /tmp/promql.txt
 fi
 
