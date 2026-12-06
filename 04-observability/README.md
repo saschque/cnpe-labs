@@ -61,7 +61,6 @@ Create a `PrometheusRule` `platform-alerts` in namespace `monitoring` with:
 2. `HighErrorRate` – severity `warning`: share of 5xx among all podinfo requests > 5 % for 10 min.
 3. A **recording rule** `namespace:container_cpu_usage:sum_rate5m` that records the CPU usage in
    cores per namespace (like query 1 in 4.2; source metric `container_cpu_usage_seconds_total`).
-   The name follows the convention `level:metric:operations` – it describes the expression, it is not one.
 4. Annotations `summary` and `description` with templating (`{{ $labels.pod }}`, `{{ $value }}`).
 
 Check with `kubectl -n monitoring get prometheusrule` and in Prometheus under *Alerts*.
