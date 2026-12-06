@@ -78,16 +78,20 @@ install_prometheus() {
   helm_repo prometheus-community https://prometheus-community.github.io/helm-charts
   helm repo update prometheus-community
   # the sidecar picks up dashboards in all namespaces with label grafana_dashboard=1
+  # select ALL ServiceMonitors/PodMonitors/Probes/rules (not only release=kps);
+  # control-plane targets are disabled because kind binds them to 127.0.0.1 (always down)
   helm upgrade --install kps prometheus-community/kube-prometheus-stack \
     -n monitoring --create-namespace \
     --set prometheus.prometheusSpec.serviceMonitorSelectorNilUsesHelmValues=false \
     --set prometheus.prometheusSpec.ruleSelectorNilUsesHelmValues=false \
+    --set prometheus.prometheusSpec.podMonitorSelectorNilUsesHelmValues=false \
+    --set prometheus.prometheusSpec.probeSelectorNilUsesHelmValues=false \
+    --set kubeEtcd.enabled=false --set kubeControllerManager.enabled=false \
+    --set kubeScheduler.enabled=false --set kubeProxy.enabled=false \
     --set grafana.sidecar.dashboards.searchNamespace=ALL \
     $(lite --set=alertmanager.enabled=false --set=prometheus.prometheusSpec.retention=6h \
       --set=prometheus.prometheusSpec.scrapeInterval=60s \
-      --set=prometheus.prometheusSpec.resources.requests.memory=256Mi \
-      --set=kubeEtcd.enabled=false --set=kubeControllerManager.enabled=false \
-      --set=kubeScheduler.enabled=false --set=kubeProxy.enabled=false) \
+      --set=prometheus.prometheusSpec.resources.requests.memory=256Mi) \
     --wait
   echo "Grafana: admin / $(kubectl -n monitoring get secret kps-grafana -o jsonpath='{.data.admin-password}' | base64 -d)"
 }

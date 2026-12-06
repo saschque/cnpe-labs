@@ -13,7 +13,8 @@ check "ApplicationSet guestbook-envs exists" k -n argocd get applicationset gues
 for env in dev staging prod; do
   check "Application guestbook-$env exists" k -n argocd get application guestbook-$env
 done
-eq "prod without auto-sync" "" app guestbook-prod '{.spec.syncPolicy.automated}'
+check "prod without auto-sync" bash -c \
+  "kubectl -n argocd get application guestbook-prod >/dev/null 2>&1 && [[ -z \$(kubectl -n argocd get application guestbook-prod -o jsonpath='{.spec.syncPolicy.automated}') ]]"
 eq "staging replicaCount=2" "2" app guestbook-staging '{.spec.source.helm.parameters[?(@.name=="replicaCount")].value}'
 
 section "2.3 Sync waves & hooks"
@@ -39,7 +40,7 @@ check "HelmRelease: ui.message 'Hello CNPE' reaches the pods (nested values)" ba
   "kubectl -n podinfo-helm get deploy -o json | jq -e '[.items[0].spec.template.spec.containers[0].env[]? | select(.name == \"PODINFO_UI_MESSAGE\") | .value] == [\"Hello CNPE\"]'"
 eq "HelmRelease: max. 3 upgrade retries" "3" k -n podinfo-helm get helmrelease podinfo-helm -o jsonpath='{.spec.upgrade.remediation.retries}'
 check "HelmRelease: rollback after the last failed upgrade (not uninstall)" bash -c \
-  "[[ \$(kubectl -n podinfo-helm get helmrelease podinfo-helm -o jsonpath='{.spec.upgrade.remediation.strategy}') != uninstall ]]"
+  "kubectl -n podinfo-helm get helmrelease podinfo-helm >/dev/null 2>&1 && [[ \$(kubectl -n podinfo-helm get helmrelease podinfo-helm -o jsonpath='{.spec.upgrade.remediation.strategy}') != uninstall ]]"
 
 section "2.6 Broken App"
 eq "broken-app Synced" "Synced" app broken-app '{.status.sync.status}'
@@ -109,7 +110,7 @@ fi
 section "2.11 ApplicationSet Git directories"
 check "Application helm-guestbook created" k -n argocd get application helm-guestbook
 check "Application kustomize-guestbook created" k -n argocd get application kustomize-guestbook
-check "jsonnet-guestbook excluded" bash -c "! kubectl -n argocd get application jsonnet-guestbook"
+check "jsonnet-guestbook excluded" bash -c "kubectl -n argocd get applicationset example-dirs >/dev/null 2>&1 && ! kubectl -n argocd get application jsonnet-guestbook"
 for a in helm-guestbook kustomize-guestbook; do
   eq "$a: destination namespace dir-$a" "dir-$a" app $a '{.spec.destination.namespace}'
   check "$a: auto-sync enabled" bash -c \

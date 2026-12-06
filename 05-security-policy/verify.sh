@@ -8,7 +8,7 @@ eq "PeerAuthentication STRICT" "STRICT" k -n shop get peerauthentication default
 check "AuthorizationPolicy deny-all" k -n shop get authorizationpolicy deny-all
 eq "shop/sleep GET /get → 200" "200" k -n shop exec deploy/sleep -c sleep -- curl -s -o /dev/null -w '%{http_code}' http://httpbin.shop/get
 eq "shop/sleep POST /post → 403" "403" k -n shop exec deploy/sleep -c sleep -- curl -s -o /dev/null -w '%{http_code}' -X POST http://httpbin.shop/post
-check "legacy/sleep is rejected" bash -c "! kubectl -n legacy exec deploy/sleep -- curl -sf -m 5 http://httpbin.shop/get"
+check "legacy/sleep is rejected" bash -c "kubectl -n legacy get deploy sleep >/dev/null 2>&1 && ! kubectl -n legacy exec deploy/sleep -- curl -sf -m 5 http://httpbin.shop/get"
 
 section "5.4 RBAC"
 eq "deployer can patch in gb-dev" "yes" k auth can-i patch deploy -n gb-dev --as=$SA
@@ -62,7 +62,8 @@ check "Mutation sets label owner=platform" bash -c \
 section "5.13 RBAC audit"
 check "/tmp/cluster-admins.txt contains legacy-bot" grep -q legacy-bot /tmp/cluster-admins.txt
 check "/tmp/secret-readers.txt contains debugger" grep -q debugger /tmp/secret-readers.txt
-eq "legacy-bot can no longer read secrets" "no" k auth can-i list secrets -A --as=system:serviceaccount:ci:legacy-bot
+check "legacy-bot can no longer read secrets" bash -c \
+  "kubectl -n ci get sa legacy-bot >/dev/null 2>&1 && [[ \$(kubectl auth can-i list secrets -A --as=system:serviceaccount:ci:legacy-bot) == no ]]"
 eq "legacy-bot has view in ci" "yes" k auth can-i list pods -n ci --as=system:serviceaccount:ci:legacy-bot
 
 summary

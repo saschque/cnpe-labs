@@ -56,13 +56,14 @@ check "cost-by-namespace.json: 24h window" jq -e \
 check "cost-by-namespace.json: aggregated by namespace" jq -e \
   '.data[0] | to_entries | map(select(.key | startswith("__") | not)) | length > 0 and all(.key == .value.properties.namespace)' $F16
 check "/tmp/top-namespace.txt exists and is not empty" test -s /tmp/top-namespace.txt
-eq "/tmp/top-namespace.txt names the most expensive namespace" \
-  "$(jq -r '.data[0] | to_entries | map(select(.key | startswith("__") | not)) | max_by(.value.totalCost) | .key' $F16 2>/dev/null)" \
-  bash -c "tr -d '[:space:]' < /tmp/top-namespace.txt"
+TOP16="$(jq -r '.data[0] | to_entries | map(select(.key | startswith("__") | not)) | max_by(.value.totalCost) | .key' $F16 2>/dev/null)"
+check "/tmp/top-namespace.txt names the most expensive namespace${TOP16:+ ($TOP16)}" bash -c \
+  "[[ -n '$TOP16' && \$(tr -d '[:space:]' < /tmp/top-namespace.txt 2>/dev/null) == '$TOP16' ]]"
 
 section "1.7 Right-Sizing"
 eq "Replicas=2" "2" k -n rightsizing get deploy oversized -o jsonpath='{.spec.replicas}'
-eq "No CPU limit" "" k -n rightsizing get deploy oversized -o jsonpath='{.spec.template.spec.containers[0].resources.limits.cpu}'
+check "No CPU limit" bash -c \
+  "kubectl -n rightsizing get deploy oversized >/dev/null 2>&1 && [[ -z \$(kubectl -n rightsizing get deploy oversized -o jsonpath='{.spec.template.spec.containers[0].resources.limits.cpu}') ]]"
 
 section "1.8 Kustomize tenants"
 eq "team-a Quota cpu=2" "2" k -n team-a get resourcequota tenant-quota -o jsonpath='{.spec.hard.requests\.cpu}'

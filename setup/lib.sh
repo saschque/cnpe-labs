@@ -1,4 +1,5 @@
 # Helper functions for the domain verify.sh scripts
+export PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/bin:$PATH"   # jq wrapper (see setup/bin/jq)
 #
 # Usage of a verify.sh script:
 #   ./verify.sh              check all tasks
