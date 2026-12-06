@@ -13,11 +13,12 @@ check "Prometheus scrapes podinfo via the ServiceMonitor (target up)" target_up 
 
 section "4.2 PromQL"
 check "/tmp/promql.txt has ≥ 6 lines" bash -c '[[ $(grep -cv "^\s*$" /tmp/promql.txt) -ge 6 ]]'
+check "/tmp/promql.txt has no duplicate queries" bash -c '[[ -s /tmp/promql.txt && -z $(grep -v "^\s*$" /tmp/promql.txt | sed "s/[[:space:]]//g" | sort | uniq -d) ]]'
 if active && [[ -s /tmp/promql.txt ]]; then
   n=0
   while IFS= read -r q; do
     [[ -z "${q// }" ]] && continue; n=$((n+1))
-    check "Query $n is valid PromQL" bash -c "kubectl get --raw \"$PROM?query=\$(jq -rn --arg q \"\$1\" '\$q|@uri')\" | jq -e '.status == \"success\"'" _ "$q"
+    check "Query $n is valid PromQL and returns data" bash -c "kubectl get --raw \"$PROM?query=\$(jq -rn --arg q \"\$1\" '\$q|@uri')\" | jq -e '.status == \"success\" and (.data.result | length) > 0'" _ "$q"
   done < /tmp/promql.txt
 fi
 
