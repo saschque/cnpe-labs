@@ -25,7 +25,7 @@ if active && [[ -s /tmp/promql.txt ]]; then
     'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="demo", job="podinfo"}[5m])))'
     'sum by (namespace) (kube_pod_status_phase{phase!="Running"}) / sum by (namespace) (kube_pod_status_phase)'
   )
-  TOL=(0.02 0.02 0.02 0.02 0.10 0.02)   # a quantile from both podinfo scrape jobs may differ a bit
+  TOL=(0.02 0.02 0.02 0.02 -1 0.02)     # -1: don't compare values (a p95 estimate at low traffic is too noisy)
   NAMES=("CPU per namespace" "memory per pod in demo" "top 5 restarts" "request rate per status" "p95 latency" "share of non-running pods")
   T=$(date +%s)
   q() { kubectl get --raw "$PROM?time=$T&query=$(jq -rn --arg q "$1" '$q|@uri')" 2>/dev/null; }
@@ -43,7 +43,7 @@ if active && [[ -s /tmp/promql.txt ]]; then
       elif ($g.vals | length) == 0 then "returns no data"
       elif $g.keys != $w.keys then "grouped by \($g.keys | map(if length == 0 then "(no labels)" else join(",") end) | join(" / ")) – expected by \($w.keys | map(join(",")) | join(" / "))"
       elif ($g.vals | length) != ($w.vals | length) then "\($g.vals | length) series – expected \($w.vals | length)"
-      elif ([range($w.vals | length)] | all(. as $i | close($g.vals[$i]; $w.vals[$i]))) then "ok"
+      elif $tol < 0 or ([range($w.vals | length)] | all(. as $i | close($g.vals[$i]; $w.vals[$i]))) then "ok"
       else ([range($w.vals | length)] | map(select(close($g.vals[.]; $w.vals[.]) | not)) | .[0]) as $i
         | "values differ from the expected result (e.g. \($g.vals[$i]) instead of \($w.vals[$i]) – counted twice? filtered correctly?)" end')
     n=$((n+1))
