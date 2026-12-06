@@ -54,11 +54,29 @@ fi
 
 section "4.3 PrometheusRule"
 check "PrometheusRule platform-alerts exists" k -n monitoring get prometheusrule platform-alerts
+# rule <alert|record name> → that rule as JSON (empty if missing)
+rule() { kubectl -n monitoring get prometheusrule "${PR_NAME:-platform-alerts}" -o json 2>/dev/null \
+  | jq -c --arg n "$1" 'first(.spec.groups[].rules[] | select(.alert == $n or .record == $n))'; }
+rjq() { rule "$1" | jq -e "$2" >/dev/null; }
 eq "Alert PodCrashLooping critical" "critical" k -n monitoring get prometheusrule platform-alerts \
   -o jsonpath='{.spec.groups[*].rules[?(@.alert=="PodCrashLooping")].labels.severity}'
+check "PodCrashLooping: restarts in 15m > 3, for 5m" rjq PodCrashLooping \
+  '(.expr | test("kube_pod_container_status_restarts_total") and test("\\[15m\\]") and test(">\\s*3\\b")) and .for == "5m"'
 eq "Alert HighErrorRate warning" "warning" k -n monitoring get prometheusrule platform-alerts \
   -o jsonpath='{.spec.groups[*].rules[?(@.alert=="HighErrorRate")].labels.severity}'
+check "HighErrorRate: share of 5xx podinfo requests > 5 %, for 10m" rjq HighErrorRate \
+  '(.expr | test("http_requests_total") and test("5\\.\\.|5xx|\"5") and test("/") and test(">\\s*(0?\\.05|5)\\b")) and .for == "10m"'
+if active && kubectl -n demo get pod load >/dev/null 2>&1; then
+  check "HighErrorRate expression is true with the load running (50 % errors)" bash -c \
+    "kubectl get --raw \"$PROM?query=\$(rule HighErrorRate | jq -r '.expr | @uri')\" | jq -e '.status == \"success\" and (.data.result | length) > 0'"
+fi
+check "Both alerts have summary + description with templating" bash -c \
+  "$(declare -f rule); for a in PodCrashLooping HighErrorRate; do rule \$a | jq -e '.annotations.summary and .annotations.description and ((.annotations | tostring) | test(\"\\\\{\\\\{\"))' >/dev/null || exit 1; done"
 check "Recording rule present" bash -c "kubectl -n monitoring get prometheusrule platform-alerts -o yaml | grep -q 'record: namespace:container_cpu_usage:sum_rate5m'"
+check "Recording rule produces data (namespace:container_cpu_usage:sum_rate5m)" bash -c \
+  "kubectl get --raw \"$PROM?query=namespace:container_cpu_usage:sum_rate5m\" | jq -e '(.data.result | length) > 0 and all(.data.result[]; .metric | has(\"namespace\"))'"
+check "Prometheus evaluates all rules without errors" bash -c \
+  "kubectl get --raw '${PROM%/query}/rules' | jq -e '[.data.groups[] | select(.file | test(\"platform-alerts\")) | .rules[]] | length > 0 and all(.health == \"ok\")'"
 
 section "4.4 Dashboard"
 eq "ConfigMap with grafana_dashboard=1" "1" k -n monitoring get cm podinfo-dashboard -o jsonpath='{.metadata.labels.grafana_dashboard}'
