@@ -3,12 +3,6 @@
 source "$(dirname "$0")/../../setup/exam-lib.sh"
 NS=mx-team-red
 
-# ---------- helpers ----------
-prom_query() {   # prints the JSON result of an instant query
-  local q; q=$(jq -rn --arg q "$1" '$q|@uri')
-  k get --raw "/api/v1/namespaces/monitoring/services/kps-kube-prometheus-stack-prometheus:9090/proxy/api/v1/query?query=$q"
-}
-
 # ---------- 1 Quota + LimitRange (4) ----------
 t1() { local q lr
   q=$(k -n $NS get quota red-quota -o json); lr=$(k -n $NS get limitrange red-defaults -o json)

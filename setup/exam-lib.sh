@@ -10,6 +10,19 @@ k() { kubectl "$@" 2>/dev/null; }
 jp() { k "$@"; }                  # shorthand for jsonpath queries
 is() { [[ "$1" == "$2" ]]; }      # is <expected> "$(command)"
 
+# Kyverno ClusterPolicy $1 has all validate rules in Enforce mode (rule-level failureAction wins)
+kyv_enforce() { local p; p=$(k get clusterpolicy "$1" -o json) || return 1
+  jq -e '. as $r | [.spec.rules[] | select(.validate) | (.validate.failureAction // $r.spec.validationFailureAction // "") | ascii_downcase=="enforce"] | length>0 and all' <<<"$p"; }
+# Server-side dry-run of the manifest on stdin. accepts: admitted. rejected_by <text>: denied, error mentions <text>.
+accepts() { k apply --dry-run=server -f - >/dev/null; }
+rejected_by() { kubectl apply --dry-run=server -f - 2>&1 | grep -q -- "$1"; }
+
+# Instant PromQL query through the API server's service proxy; prints the JSON response
+prom_query() { local q; q=$(jq -rn --arg q "$1" '$q|@uri')
+  k get --raw "/api/v1/namespaces/monitoring/services/kps-kube-prometheus-stack-prometheus:9090/proxy/api/v1/query?query=$q"; }
+# Ready condition True in the JSON object on stdin
+ready_json() { jq -e '[.status.conditions[]? | select(.type=="Ready" and .status=="True")] | length>0'; }
+
 # Partial credit: inside t<N>, call `part <points> "<what>" <command...>` once per sub-check.
 # A task that uses part() scores the sum of its passed parts; otherwise it is all-or-nothing.
 part() {
