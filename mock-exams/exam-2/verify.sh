@@ -21,7 +21,7 @@ t2() { part 2 "PriorityClass m2-high value 100000" is 100000 "$(jp get priorityc
 
 # ---------- 3 LimitRange ratio + quota (5) ----------
 t3() { part 3 "LimitRange m2-ratio: container memory ratio 2" jq -e '[.spec.limits[] | select(.type=="Container" and (.maxLimitRequestRatio.memory|tostring)=="2")] | length>0' <<<"$(k -n m2-shop get limitrange m2-ratio -o json)"
-  part 2 "quota m2-no-besteffort: scope BestEffort, pods 0" jq -e '(.spec.scopes|index("BestEffort")) and .spec.hard.pods=="0"' <<<"$(k -n m2-shop get quota m2-no-besteffort -o json)"; }
+  part 2 "quota m2-no-besteffort: scope BestEffort, pods 0" jq -e '(((.spec.scopes // []) | index("BestEffort")) or ([.spec.scopeSelector.matchExpressions[]? | select(.scopeName=="BestEffort" and .operator=="Exists")] | length>0)) and .spec.hard.pods=="0"' <<<"$(k -n m2-shop get quota m2-no-besteffort -o json)"; }
 
 # ---------- 4 ApplicationSet (5) ----------
 t4() { local s apps; s=$(k -n argocd get applicationset m2-dirs -o json)
