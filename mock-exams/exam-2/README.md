@@ -77,6 +77,7 @@ task `cleanup`. All tasks just print their name. Start a successful run with `ru
 In `argo`, create a WorkflowTemplate `m2-fanout`: a step `process` runs **in parallel** for the
 items `eu`, `us`, `asia` (`withItems`) and prints `processing <item>`. Afterwards a step
 `summary` prints `done`. Run it once successfully.
+Workflows run with the ServiceAccount `argo-workflow` (already exists).
 
 ### Task 9 – CRD with CEL (7 points) · Domain 3
 
