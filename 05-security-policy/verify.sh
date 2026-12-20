@@ -27,17 +27,20 @@ eq "secure-apps enforce=baseline" "baseline" k get ns secure-apps -o jsonpath='{
 check "Privileged pod is rejected" bash -c "kubectl get ns secure-apps >/dev/null 2>&1 && ! kubectl -n secure-apps run priv-test --dry-run=server --image=nginx --overrides='{\"spec\":{\"containers\":[{\"name\":\"p\",\"image\":\"nginx\",\"securityContext\":{\"privileged\":true}}]}}'"
 
 section "5.6 Kyverno"
-for p in require-team-label disallow-latest-tag add-default-resources require-probes; do
+for p in require-team-label disallow-latest-tag add-default-resources; do
   check "ClusterPolicy $p exists" k get clusterpolicy $p
 done
+# require-probes may also be written as a CEL ValidatingPolicy (policies.kyverno.io)
+probes() { kubectl get clusterpolicy require-probes -o json 2>/dev/null || kubectl get validatingpolicy require-probes -o json 2>/dev/null; }
+check "Policy require-probes exists" probes
 check "Deployment without team label is rejected" bash -c "kubectl -n default create deploy kv-test --image=nginx:1.27 --dry-run=server 2>&1 | grep -q require-team-label"
 check "Deployment with team label is allowed" bash -c "kubectl -n default create deploy kv-ok --image=nginx:1.27 --dry-run=client -o json | jq '.metadata.labels.team=\"a\"' | kubectl apply --dry-run=server -f - >/dev/null"
 check "Image :latest is rejected" bash -c "kubectl -n default run kv-latest --image=nginx:latest --dry-run=server 2>&1 | grep -q disallow-latest-tag"
 check "Image without a tag is rejected" bash -c "kubectl -n default run kv-notag --image=nginx --dry-run=server 2>&1 | grep -q disallow-latest-tag"
 check "Image with a tag (nginx:1.27) is allowed" kubectl -n default run kv-tag --image=nginx:1.27 --dry-run=server
 eq "Pod without requests gets cpu 100m / memory 128Mi" "100m 128Mi" k -n default run kv-mut --image=nginx:1.27 --dry-run=server -o jsonpath='{.spec.containers[0].resources.requests.cpu} {.spec.containers[0].resources.requests.memory}'
-eq "require-probes is Audit" "audit" bash -c "kubectl get clusterpolicy require-probes -o json | jq -r '(.spec.rules[0].validate.failureAction // .spec.validationFailureAction // \"Audit\") | ascii_downcase'"
-check "require-probes checks readinessProbe" bash -c "kubectl get clusterpolicy require-probes -o json | jq -e 'tostring | test(\"readinessProbe\")'"
+eq "require-probes is Audit" "audit" bash -c "$(declare -f probes); probes | jq -r '(.spec.rules[0].validate.failureAction // .spec.validationFailureAction // (.spec.validationActions // [])[0] // \"Audit\") | ascii_downcase'"
+check "require-probes checks readinessProbe" bash -c "$(declare -f probes); probes | jq -e 'tostring | test(\"readinessProbe\")'"
 check "PolicyException: legacy/legacy-app may skip the team label" bash -c "kubectl get ns legacy >/dev/null 2>&1 && kubectl -n legacy create deploy legacy-app --image=nginx:1.27 --dry-run=server >/dev/null"
 
 section "5.7 Gatekeeper"
