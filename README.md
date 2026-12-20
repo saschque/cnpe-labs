@@ -14,6 +14,7 @@ environment). This repo mirrors the five official domains.
 
 Plus:
 - [`mock-exams/`](mock-exams/) – four full mock exams (120 min, 17 tasks, 100 points each)
+- [`drills/`](drills/) – nine short "modify existing resources" drills (Argo, Tekton, Argo CD, Flux, Kyverno, PSA, RBAC, Prometheus, Crossplane)
 - [`CHEATSHEET.md`](CHEATSHEET.md) – the most important commands at a glance
 
 > ⚠️ The official curriculum (github.com/cncf/curriculum) is the reference. Check before the
