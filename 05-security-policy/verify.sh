@@ -76,7 +76,7 @@ check "/tmp/cluster-admins.txt contains legacy-bot" grep -q legacy-bot /tmp/clus
 check "/tmp/secret-readers.txt contains debugger" grep -q debugger /tmp/secret-readers.txt
 check "legacy-bot can no longer read secrets" bash -c \
   "kubectl -n ci get sa legacy-bot >/dev/null 2>&1 && [[ \$(kubectl auth can-i list secrets -A --as=system:serviceaccount:ci:legacy-bot) == no ]]"
-check "legacy-bot has view in ci (RoleBinding)" bash -c "kubectl -n ci get rolebinding -o json | jq -e 'any(.items[]; .roleRef.name==\"view\" and any(.subjects[]?; .kind==\"ServiceAccount\" and .name==\"legacy-bot\"))'"
+check "legacy-bot has view in ci (RoleBinding)" bash -c "kubectl -n ci get rolebinding -o json | jq -e 'any(.items[]; .roleRef.kind==\"ClusterRole\" and .roleRef.name==\"view\" and any(.subjects[]?; .kind==\"ServiceAccount\" and .name==\"legacy-bot\"))'"
 eq "legacy-bot can list pods in ci" "yes" k auth can-i list pods -n ci --as=system:serviceaccount:ci:legacy-bot
 eq "legacy-bot cannot list pods in default" "no" bash -c "kubectl auth can-i list pods -n default --as=system:serviceaccount:ci:legacy-bot 2>/dev/null | cut -d' ' -f1"
 
