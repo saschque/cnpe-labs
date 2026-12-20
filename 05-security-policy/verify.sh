@@ -40,7 +40,7 @@ check "Image without a tag is rejected" bash -c "kubectl -n default run kv-notag
 check "Image with a tag (nginx:1.27) is allowed" kubectl -n default run kv-tag --image=nginx:1.27 --dry-run=server
 eq "Pod without requests gets cpu 100m / memory 128Mi" "100m 128Mi" k -n default run kv-mut --image=nginx:1.27 --dry-run=server -o jsonpath='{.spec.containers[0].resources.requests.cpu} {.spec.containers[0].resources.requests.memory}'
 eq "require-probes is Audit" "audit" bash -c "$(declare -f probes); probes | jq -r '(.spec.rules[0].validate.failureAction // .spec.validationFailureAction // (.spec.validationActions // [])[0] // \"Audit\") | ascii_downcase'"
-check "require-probes checks readinessProbe on Deployments" bash -c "$(declare -f probes); probes | jq -e 'tostring | test(\"readinessProbe\") and test(\"Deployment|deployments\")'"
+check "require-probes checks readinessProbe on Deployments" bash -c "$(declare -f probes); probes | jq -e '.spec | tostring | test(\"readinessProbe\") and test(\"Deployment|deployments\")'"
 check "PolicyException: legacy/legacy-app may skip the team label" bash -c "kubectl get ns legacy >/dev/null 2>&1 && kubectl -n legacy create deploy legacy-app --image=nginx:1.27 --dry-run=server >/dev/null"
 
 section "5.7 Gatekeeper"
