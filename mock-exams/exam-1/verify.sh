@@ -50,7 +50,7 @@ t6() { local h; h=$(k -n mx-flux get helmrelease mx-podinfo -o json)
 # ---------- 7 Argo Workflows (6) ----------
 t7() { local t w; t=$(k -n argo get workflowtemplate mx-pipeline -o json)
   w=$(k -n argo get wf -o json | jq '[.items[] | select(.spec.workflowTemplateRef.name=="mx-pipeline")]')
-  part 1 "WorkflowTemplate parameter env (default dev)" jq -e '[.spec.arguments.parameters[]? | select(.name=="env" and .value=="dev")] | length>0' <<<"$t"
+  part 1 "WorkflowTemplate parameter env (default dev)" jq -e '[.spec.arguments.parameters[]? | select(.name=="env" and (.value=="dev" or .default=="dev"))] | length>0' <<<"$t"
   part 2 "steps test → deploy (sequential)" jq -e '[.spec.templates[] | select(.steps) | [.steps[] | [.[].name]]] | any(. == [["test"],["deploy"]])' <<<"$t"
   part 1 "workflow submitted with env=staging" jq -e '[.[] | select(.spec.arguments.parameters[]? | .name=="env" and .value=="staging")] | length>0' <<<"$w"
   part 2 "workflow Succeeded" jq -e '[.[] | select(.status.phase=="Succeeded")] | length>0' <<<"$w"; }
