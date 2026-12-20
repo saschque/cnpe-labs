@@ -77,7 +77,7 @@ Istio on 8 GB; uninstall Istio first):
 
 ## Task 5.6 – Kyverno policies ⏱ 12 min
 
-📖 Docs: [Validate](https://kyverno.io/docs/policy-types/cluster-policy/validate/) · [Mutate](https://kyverno.io/docs/policy-types/cluster-policy/mutate/) · [Policy reports](https://kyverno.io/docs/guides/reports/) · [Exceptions](https://kyverno.io/docs/guides/exceptions/)
+📖 Docs: [Validate](https://kyverno.io/docs/policy-types/cluster-policy/validate/) · [Mutate](https://kyverno.io/docs/policy-types/cluster-policy/mutate/) · [Policy reports](https://kyverno.io/docs/guides/reports/) · [Exceptions (ClusterPolicy: `kyverno.io/v2`)](https://release-1-19-0.kyverno.io/docs/exceptions/)
 
 Create the following `ClusterPolicy`s:
 1. `require-team-label` (**Enforce**): Deployments must have the label `team`.
