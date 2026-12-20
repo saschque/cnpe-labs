@@ -13,6 +13,13 @@ if [[ "${1:-}" == "--lite" ]]; then
   echo "ℹ️  Lite mode: single-node cluster"
 fi
 
+# Multi-node kind clusters with many controllers exceed the default inotify limits:
+# kube-proxy and controllers then crash with "too many open files" (typically after a reboot).
+if [[ $(sysctl -n fs.inotify.max_user_instances 2>/dev/null || echo 999) -lt 512 ]]; then
+  echo "⚠️  fs.inotify.max_user_instances is too low for kind. Raise it permanently (needs sudo):"
+  echo '   printf "fs.inotify.max_user_watches=524288\nfs.inotify.max_user_instances=512\n" | sudo tee /etc/sysctl.d/99-kind.conf && sudo sysctl --system'
+fi
+
 if kind get clusters | grep -qx "$CLUSTER_NAME"; then
   echo "Cluster '$CLUSTER_NAME' already exists."
 else
