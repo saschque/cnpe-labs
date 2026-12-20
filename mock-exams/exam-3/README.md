@@ -63,6 +63,7 @@ and exposes `tag` as the **pipeline result** `tag`. Start a run with `build-numb
 WorkflowTemplate `m3-deploy` in `argo`: step `deploy` (prints `deploying`) with a
 `retryStrategy` (limit 2), exit handler `notify` that prints `status: {{workflow.status}}`.
 Run it once successfully.
+Workflows run with the ServiceAccount `argo-workflow` (already exists).
 
 ### Task 8 – Flagger canary (5 points) · Domain 2
 

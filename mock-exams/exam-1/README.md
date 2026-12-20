@@ -68,6 +68,7 @@ should run every 2 minutes.
 In namespace `argo`, create a WorkflowTemplate `mx-pipeline` with the parameter `env` (default
 `dev`) and the steps `test` → `deploy` (sequential, `steps` syntax), each printing
 `echo <step> to <env>`. Run it once with `env=staging`; the workflow must be `Succeeded`.
+Workflows run with the ServiceAccount `argo-workflow` (already exists).
 
 ### Task 8 – Tekton (7 points) · Domain 2
 
