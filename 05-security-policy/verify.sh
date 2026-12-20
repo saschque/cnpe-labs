@@ -21,6 +21,8 @@ eq "Token automount disabled" "false" k -n ci get sa deployer -o jsonpath='{.aut
 
 section "5.5 PSA"
 eq "secure-apps warn/audit=restricted" "restricted restricted" k get ns secure-apps -o jsonpath='{.metadata.labels.pod-security\.kubernetes\.io/warn} {.metadata.labels.pod-security\.kubernetes\.io/audit}'
+eq "secure-apps *-version=latest" "latest latest latest" k get ns secure-apps -o jsonpath='{.metadata.labels.pod-security\.kubernetes\.io/enforce-version} {.metadata.labels.pod-security\.kubernetes\.io/warn-version} {.metadata.labels.pod-security\.kubernetes\.io/audit-version}'
+check "A restricted-compliant pod is running in secure-apps" bash -c "kubectl -n secure-apps get pods -o json | jq -e '[.items[] | select(.status.phase==\"Running\" and ((.spec.securityContext.runAsNonRoot // .spec.containers[0].securityContext.runAsNonRoot) == true))] | length>0'"
 eq "secure-apps enforce=baseline" "baseline" k get ns secure-apps -o jsonpath='{.metadata.labels.pod-security\.kubernetes\.io/enforce}'
 check "Privileged pod is rejected" bash -c "kubectl get ns secure-apps >/dev/null 2>&1 && ! kubectl -n secure-apps run priv-test --dry-run=server --image=nginx --overrides='{\"spec\":{\"containers\":[{\"name\":\"p\",\"image\":\"nginx\",\"securityContext\":{\"privileged\":true}}]}}'"
 
@@ -28,8 +30,15 @@ section "5.6 Kyverno"
 for p in require-team-label disallow-latest-tag add-default-resources require-probes; do
   check "ClusterPolicy $p exists" k get clusterpolicy $p
 done
-check "Deployment without team label is rejected" bash -c "! kubectl -n default create deploy kv-test --image=nginx:1.27 --dry-run=server"
-check "Image :latest is rejected" bash -c "! kubectl -n default run kv-latest --image=nginx:latest --dry-run=server"
+check "Deployment without team label is rejected" bash -c "kubectl -n default create deploy kv-test --image=nginx:1.27 --dry-run=server 2>&1 | grep -q require-team-label"
+check "Deployment with team label is allowed" bash -c "kubectl -n default create deploy kv-ok --image=nginx:1.27 --dry-run=client -o json | jq '.metadata.labels.team=\"a\"' | kubectl apply --dry-run=server -f - >/dev/null"
+check "Image :latest is rejected" bash -c "kubectl -n default run kv-latest --image=nginx:latest --dry-run=server 2>&1 | grep -q disallow-latest-tag"
+check "Image without a tag is rejected" bash -c "kubectl -n default run kv-notag --image=nginx --dry-run=server 2>&1 | grep -q disallow-latest-tag"
+check "Image with a tag (nginx:1.27) is allowed" kubectl -n default run kv-tag --image=nginx:1.27 --dry-run=server
+eq "Pod without requests gets cpu 100m / memory 128Mi" "100m 128Mi" k -n default run kv-mut --image=nginx:1.27 --dry-run=server -o jsonpath='{.spec.containers[0].resources.requests.cpu} {.spec.containers[0].resources.requests.memory}'
+eq "require-probes is Audit" "audit" bash -c "kubectl get clusterpolicy require-probes -o json | jq -r '(.spec.rules[0].validate.failureAction // .spec.validationFailureAction // \"Audit\") | ascii_downcase'"
+check "require-probes checks readinessProbe" bash -c "kubectl get clusterpolicy require-probes -o json | jq -e 'tostring | test(\"readinessProbe\")'"
+check "PolicyException: legacy/legacy-app may skip the team label" bash -c "kubectl get ns legacy >/dev/null 2>&1 && kubectl -n legacy create deploy legacy-app --image=nginx:1.27 --dry-run=server >/dev/null"
 
 section "5.7 Gatekeeper"
 check "ConstraintTemplate k8srequiredlabels" k get constrainttemplate k8srequiredlabels
