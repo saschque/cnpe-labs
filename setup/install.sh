@@ -60,7 +60,9 @@ install_kyverno() {
   # Pinned: Kyverno 1.20 (chart 3.10) no longer accepts kyverno.io/v1 ClusterPolicy objects.
   # The exercises use ClusterPolicy, so stay on 1.19 (chart 3.9.x). Override with KYVERNO_CHART=...
   helm upgrade --install kyverno kyverno/kyverno -n kyverno --create-namespace \
-    --version "${KYVERNO_CHART:-3.9.2}" --wait
+    --version "${KYVERNO_CHART:-3.9.2}" --wait \
+    --set features.policyExceptions.enabled=true \
+    --set-string features.policyExceptions.namespace='*'   # PolicyExceptions (task 5.6) are off by default
 }
 
 install_gatekeeper() {
