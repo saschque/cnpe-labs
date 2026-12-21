@@ -182,4 +182,57 @@ subjects:
   - {kind: ServiceAccount, name: backup-agent, namespace: m2-batch}
 EOF
 
+# Task 14: traffic generator so the SLO queries return data (~3 % 5xx)
+kubectl apply -f - <<'EOF'
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: shop-api-app, namespace: m2-shop}
+data:
+  app.py: |
+    import random, threading, time
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    counts = {"200": 0, "404": 0, "500": 0, "503": 0}
+    def traffic():
+        while True:
+            r = random.random()
+            code = "500" if r < 0.02 else "503" if r < 0.03 else "404" if r < 0.05 else "200"
+            counts[code] += 1
+            time.sleep(0.05)
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = "# TYPE http_requests_total counter\n" + "".join(
+                f'http_requests_total{{code="{c}",method="GET",handler="/api"}} {n}\n' for c, n in counts.items())
+            self.send_response(200); self.send_header("Content-Type", "text/plain"); self.end_headers()
+            self.wfile.write(body.encode())
+        def log_message(self, *a): pass
+    threading.Thread(target=traffic, daemon=True).start()
+    HTTPServer(("", 8080), H).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: shop-api, namespace: m2-shop}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: shop-api}}
+  template:
+    metadata: {labels: {app: shop-api}}
+    spec:
+      containers:
+        - name: api
+          image: python:3.13-alpine
+          command: ["python", "-u", "/app/app.py"]
+          ports: [{name: metrics, containerPort: 8080}]
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {memory: 64Mi}}
+          volumeMounts: [{name: app, mountPath: /app}]
+      volumes: [{name: app, configMap: {name: shop-api-app}}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: m2-shop-api, namespace: monitoring}
+spec:
+  namespaceSelector: {matchNames: [m2-shop]}
+  selector: {matchLabels: {app: shop-api}}
+  podMetricsEndpoints: [{port: metrics, interval: 15s}]
+EOF
+
 echo "✅ Mock exam 2 ready. Start the timer: 120 minutes."

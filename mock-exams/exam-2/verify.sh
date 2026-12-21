@@ -109,9 +109,11 @@ t13() { part 3 "2 api pods Ready (memory request fixed)" is 2 "$(jp -n m2-incide
 # ---------- 14 SLO alert (6) ----------
 t14() { local r; r=$(k -n monitoring get prometheusrule m2-slo -o json | jq '[.spec.groups[].rules[]]')
   part 2 "record sli:m2_api_errors:ratio_rate5m (5xx / all, m2-shop, 5m)" jq -e '[.[] | select(.record=="sli:m2_api_errors:ratio_rate5m") | .expr | test("http_requests_total") and test("m2-shop") and test("5") and test("\\[5m\\]") and test("/")] | any' <<<"$r"
+  # functional: a real ratio (~0.03), not 1 per series (missing sum)
+  part 1 "5m ratio evaluates to one value well below 1 (sum / sum; ~2 min after apply)" jq -e '.data.result | length==1 and (.[0].value[1]|tonumber) > 0 and (.[0].value[1]|tonumber) < 0.5' <<<"$(prom_query 'sli:m2_api_errors:ratio_rate5m')"
   part 1 "record sli:m2_api_errors:ratio_rate1h (1h)" jq -e '[.[] | select(.record=="sli:m2_api_errors:ratio_rate1h") | .expr | test("\\[1h\\]")] | any' <<<"$r"
   part 1 "alert M2ErrorBudgetBurn severity critical" jq -e '[.[] | select(.alert=="M2ErrorBudgetBurn" and .labels.severity=="critical")] | any' <<<"$r"
-  part 2 "alert uses both rates > 14.4 × 0.001" jq -e '[.[] | select(.alert=="M2ErrorBudgetBurn") | .expr | test("ratio_rate5m") and test("ratio_rate1h") and test("and") and (test("14\\.4") or test("0\\.0144"))] | any' <<<"$r"; }
+  part 1 "alert uses both rates > 14.4 × 0.001" jq -e '[.[] | select(.alert=="M2ErrorBudgetBurn") | .expr | test("ratio_rate5m") and test("ratio_rate1h") and test("and") and (test("14\\.4") or test("0\\.0144"))] | any' <<<"$r"; }
 
 # ---------- 15 OTel Collector (7) ----------
 otlp_ok() { grep -q 'jaeger.observability:4317' <<<"$1" && grep -qE 'insecure: *true' <<<"$1" && grep -qE 'exporters:.*debug' <<<"$1"; }
