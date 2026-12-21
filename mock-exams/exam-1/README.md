@@ -148,6 +148,7 @@ Create a ClusterPolicy `mx-require-limits` (Enforce) that rejects pods in namesp
 Set Pod Security Admission `enforce=restricted` for the namespace `mx-team-red`.
 Make sure the Deployment `mx-team-red/api` can still create new pods afterwards
 (adjust its pod template). *Watch out: check that it still works with task 16.*
+Non-root variant of the image: `nginxinc/nginx-unprivileged:1.27` (listens on port 8080).
 
 ---
 

@@ -143,6 +143,7 @@ to the `debug` exporter.
 Create a ClusterPolicy `m2-restricted` (Enforce) that enforces the Pod Security Standard
 **restricted** for pods in namespace `m2-secure` (`podSecurity` subrule). Then adjust the
 Deployment `m2-secure/app` so its pods can still be created (successful rollout).
+Non-root variant of the image: `nginxinc/nginx-unprivileged:1.27` (listens on port 8080).
 
 ### Task 17 – RBAC audit (7 points) · Domain 5
 
