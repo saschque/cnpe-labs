@@ -24,6 +24,13 @@ kubectl -n demo patch svc podinfo --type=json \
 ```
 podinfo exposes Prometheus metrics at `:9898/metrics`.
 
+Traffic with ~3 % errors (for PromQL/SLO tasks, otherwise the rates stay empty):
+```bash
+kubectl -n demo create deploy loadgen --image=curlimages/curl:8.11.1 -- sh -c \
+  'while true; do for i in $(seq 1 30); do curl -s -o /dev/null http://podinfo:9898/; done;
+   curl -s -o /dev/null http://podinfo:9898/status/500; sleep 1; done'
+```
+
 ---
 
 ## Task 4.1 – ServiceMonitor ⏱ 5 min
