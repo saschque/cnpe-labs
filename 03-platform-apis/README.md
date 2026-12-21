@@ -151,7 +151,7 @@ The workflow's ServiceAccount needs the right permissions for this – create a 
 > 💡 Besides namespaces, resourcequotas and webapps, the ServiceAccount also needs `create`/`patch`
 > on `workflowtaskresults` (API group `argoproj.io`) – the Argo executor writes step results with it.
 > Without it every step fails with "forbidden" (you saw that error in 2.8 with the `default` SA).
-Requires 3.3 and 3.6 (Crossplane, Kyverno and Argo Workflows at the same time – heavy on 8 GB).
+Requires 3.3 and 3.6 (Crossplane, Kyverno and Argo Workflows at the same time – memory-heavy).
 
 ---
 

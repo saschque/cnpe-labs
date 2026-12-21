@@ -48,7 +48,7 @@ cat 01-platform-architecture/README.md
 Requirements: Docker, [kind](https://kind.sigs.k8s.io), kubectl, helm, git, jq.
 Optional: `argocd`, `flux`, `tkn`, `argo`, `istioctl`, `linkerd`, `crossplane`, `gator` CLIs.
 
-## Low on RAM? (8 GB laptops)
+## Low on RAM?
 
 ```bash
 ./setup/create-cluster.sh --lite        # single node instead of three
@@ -67,10 +67,10 @@ Optional: `argocd`, `flux`, `tkn`, `argo`, `istioctl`, `linkerd`, `crossplane`, 
   takes about a minute and frees everything.
 - **Windows/WSL2:** cap the VM in `%UserProfile%\.wslconfig` (`[wsl2]` → `memory=5GB`, `swap=4GB`),
   otherwise Windows and Docker fight over the RAM.
-- **Mock exams** install many tools at once. On 8 GB, install them task by task as you go and skip
+- **Mock exams** install many tools at once. With little RAM, install them task by task as you go and skip
   the tools of tasks you leave out.
 - Tasks that need worker nodes (1.9, 1.12, mock exam 2 task 1) need the full cluster. The nodes
-  themselves are light – on 8 GB the full cluster works fine as long as you install no add-ons.
+  themselves are light – with little RAM the full cluster works fine as long as you install no add-ons.
 
 ## Your own files
 
