@@ -106,8 +106,8 @@ t13() { part 2 "all checkout pods Ready" all_ready
 # ---------- 14 PromQL (4) ----------
 t14() { local f=/tmp/mx-query.txt
   part 1 "query uses container_memory_working_set_bytes" grep -q container_memory_working_set_bytes $f
-  part 1 "topk(3, …)" grep -qE 'topk\s*\(\s*3' $f
-  part 1 "aggregated by namespace" grep -qE '(sum|max|avg)\s*(by\s*\(\s*namespace\s*\)|\(.*\)\s*by\s*\(\s*namespace\s*\))' $f
+  part 1 "only the top 3" grep -qE 'topk\s*\(\s*3' $f
+  part 1 "one value per namespace" grep -qE '(sum|max|avg)\s*(by\s*\(\s*namespace\s*\)|\(.*\)\s*by\s*\(\s*namespace\s*\))' $f
   part 1 "query returns 3 namespaces" jq -e '.data.result | length==3 and all(.[]; .metric.namespace)' <<<"$(prom_query "$(cat $f 2>/dev/null)")"; }
 
 # ---------- 15 RBAC (5) ----------
