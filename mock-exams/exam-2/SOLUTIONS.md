@@ -317,9 +317,9 @@ spec:
     - name: m2-slo
       rules:
         - record: sli:m2_api_errors:ratio_rate5m
-          expr: sum(rate(http_requests_total{namespace="m2-shop",status=~"5.."}[5m])) / sum(rate(http_requests_total{namespace="m2-shop"}[5m]))
+          expr: sum(rate(http_requests_total{namespace="m2-shop",code=~"5.."}[5m])) / sum(rate(http_requests_total{namespace="m2-shop"}[5m]))
         - record: sli:m2_api_errors:ratio_rate1h
-          expr: sum(rate(http_requests_total{namespace="m2-shop",status=~"5.."}[1h])) / sum(rate(http_requests_total{namespace="m2-shop"}[1h]))
+          expr: sum(rate(http_requests_total{namespace="m2-shop",code=~"5.."}[1h])) / sum(rate(http_requests_total{namespace="m2-shop"}[1h]))
         - alert: M2ErrorBudgetBurn
           expr: sli:m2_api_errors:ratio_rate1h > (14.4 * 0.001) and sli:m2_api_errors:ratio_rate5m > (14.4 * 0.001)
           for: 2m
