@@ -85,7 +85,8 @@ Nothing else (e.g. no secrets).
 📖 Docs: [Alerting rules](https://prometheus.io/docs/prometheus/latest/configuration/alerting_rules/) · [Recording rules](https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/)
 
 The PrometheusRule `monitoring/dr-rules` has the alert `DrHighRestarts`. Change it:
-1. Fire at **more than 3** restarts within **15 minutes**, after `for: 5m`.
+1. Expression: **more than 3** restarts in a **15-minute** window (instead of > 10 in 1h).
+   Pending duration `for: 5m` (instead of 15m).
 2. Severity `warning`, annotation `summary` containing the pod name (`{{ $labels.pod }}`).
 3. Add the recording rule `namespace:container_restarts:increase15m` = restarts in 15 min summed
    per namespace.
