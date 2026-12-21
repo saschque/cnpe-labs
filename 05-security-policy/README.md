@@ -42,7 +42,7 @@ In namespace `shop`:
 📖 Docs: [Restricting access](https://linkerd.io/docs/tasks/restricting-access/) · [Automatic mTLS](https://linkerd.io/docs/features/automatic-mtls/) · [Authorization policy](https://linkerd.io/docs/reference/authorization-policy/)
 
 In case the exam uses Linkerd instead of Istio (`./setup/install.sh linkerd` – don't run it next to
-Istio on 8 GB; uninstall Istio first):
+Istio when RAM is tight; uninstall Istio first):
 1. Inject Linkerd into the namespace `mesh-demo` (annotation).
 2. Check with `linkerd viz edges` / `linkerd diagnostics` or `linkerd check --proxy` that mTLS is active.
 3. Create a `Server` + `AuthorizationPolicy` + `MeshTLSAuthentication` that only allows clients

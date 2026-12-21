@@ -163,7 +163,7 @@ Apply both overlays with `kubectl apply -k`.
 📖 Docs: [Taints & tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/) · [Node affinity](https://kubernetes.io/docs/concepts/scheduling-eviction/assign-pod-node/)
 
 > Needs the full cluster with worker nodes (`./setup/create-cluster.sh` without `--lite`).
-> Works on 8 GB as long as no add-ons are installed.
+> Works with little RAM as long as no add-ons are installed.
 
 Platform components should run on their own nodes.
 1. Label the node `cnpe-worker2` with `pool=platform` and taint it with
