@@ -30,7 +30,7 @@ if active && [[ -s /tmp/promql.txt ]]; then
   T=$(date +%s)
   q() { kubectl get --raw "$PROM?time=$T&query=$(jq -rn --arg q "$1" '$q|@uri')" 2>/dev/null; }
   # signature: grouping label keys per series + sorted values
-  sig='if .status != "success" then {err: true} else {keys: ([.data.result[] | .metric | del(.__name__) | keys] | unique),
+  sig='if .status != "success" or .data.resultType != "vector" then {err: true} else {keys: ([.data.result[] | .metric | del(.__name__) | keys] | unique),
        vals: ([.data.result[] | .value[1] | tonumber] | sort)} end'
   n=0
   while IFS= read -r line; do
