@@ -124,7 +124,7 @@ eq "Fast-burn alert critical" "critical" k -n monitoring get prometheusrule podi
 slo_alert() { k -n monitoring get prometheusrule podinfo-slo -o json | jq -r --arg a "$1" '[.spec.groups[].rules[] | select(.alert==$a) | .expr] | join(" ")'; }
 check "Recording rules 5m and 6h exist" bash -c "kubectl -n monitoring get prometheusrule podinfo-slo -o yaml | grep -q 'sli:podinfo_errors:ratio_rate5m' && kubectl -n monitoring get prometheusrule podinfo-slo -o yaml | grep -q 'sli:podinfo_errors:ratio_rate6h'"
 check "Fast burn: 5m and 1h windows, factor 14.4" bash -c "$(declare -f k slo_alert); e=\$(slo_alert PodinfoErrorBudgetBurnFast); grep -q ratio_rate5m <<<\"\$e\" && grep -q ratio_rate1h <<<\"\$e\" && grep -q ' and ' <<<\"\$e\" && grep -qE '14\.4|0\.0144' <<<\"\$e\""
-check "Slow burn: 6h and 1h windows, factor 6 (not 14.4)" bash -c "$(declare -f k slo_alert); e=\$(slo_alert PodinfoErrorBudgetBurnSlow); grep -q ratio_rate6h <<<\"\$e\" && grep -q ratio_rate1h <<<\"\$e\" && grep -q ' and ' <<<\"\$e\" && grep -qE '(^|[^0-9.])6 *\*|0\.006' <<<\"\$e\" && ! grep -q '14\.4' <<<\"\$e\""
+check "Slow burn: 6h and 1h windows, factor 6" bash -c "$(declare -f k slo_alert); e=\$(slo_alert PodinfoErrorBudgetBurnSlow); grep -q ratio_rate6h <<<\"\$e\" && grep -q ratio_rate1h <<<\"\$e\" && grep -q ' and ' <<<\"\$e\" && grep -qE '(^|[^0-9.])6 *\*|0\.006' <<<\"\$e\" && ! grep -q '14\.4' <<<\"\$e\""
 
 section "4.11 Spanmetrics"
 check "Connector spanmetrics configured" bash -c "kubectl -n observability get cm otel-collector-config -o jsonpath='{.data.config\\.yaml}' | grep -q spanmetrics"

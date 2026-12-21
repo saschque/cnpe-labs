@@ -103,14 +103,14 @@ t12() { part 1 "ClusterPolicy m2-no-large-in-dev (Enforce)" kyv_enforce m2-no-la
 no_restarts() { [[ $(k -n m2-incident get pods -l app=api -o json | jq '[.items[] | select(.metadata.deletionTimestamp==null) | .status.containerStatuses[0].restartCount] | max // 99') -le 1 ]]; }
 stable() { no_restarts && is 2 "$(jp -n m2-incident get deploy api -o jsonpath='{.status.readyReplicas}')" &&
   ! jq -e '.spec.template.spec.containers[0].livenessProbe.httpGet.path=="/healthz"' <<<"$(k -n m2-incident get deploy api -o json)"; }
-t13() { part 3 "2 api pods Ready (memory request fixed)" is 2 "$(jp -n m2-incident get deploy api -o jsonpath='{.status.readyReplicas}')"
-  part 4 "no restarts (liveness probe fixed)" stable; }
+t13() { part 3 "2 api pods Ready" is 2 "$(jp -n m2-incident get deploy api -o jsonpath='{.status.readyReplicas}')"
+  part 4 "no new restarts" stable; }
 
 # ---------- 14 SLO alert (6) ----------
 t14() { local r; r=$(k -n monitoring get prometheusrule m2-slo -o json | jq '[.spec.groups[].rules[]]')
   part 2 "record sli:m2_api_errors:ratio_rate5m (5xx / all, m2-shop, 5m)" jq -e '[.[] | select(.record=="sli:m2_api_errors:ratio_rate5m") | .expr | test("http_requests_total") and test("m2-shop") and test("5") and test("\\[5m\\]") and test("/")] | any' <<<"$r"
-  # functional: a real ratio (~0.03), not 1 per series (missing sum)
-  part 1 "5m ratio evaluates to one value well below 1 (sum / sum; ~2 min after apply)" jq -e '.data.result | length==1 and (.[0].value[1]|tonumber) > 0 and (.[0].value[1]|tonumber) < 0.5' <<<"$(prom_query 'sli:m2_api_errors:ratio_rate5m')"
+  # functional: the recorded 5m ratio must be one plausible value
+  part 1 "5m ratio returns a plausible value (~2 min after apply)" jq -e '.data.result | length==1 and (.[0].value[1]|tonumber) > 0 and (.[0].value[1]|tonumber) < 0.5' <<<"$(prom_query 'sli:m2_api_errors:ratio_rate5m')"
   part 1 "record sli:m2_api_errors:ratio_rate1h (1h)" jq -e '[.[] | select(.record=="sli:m2_api_errors:ratio_rate1h") | .expr | test("\\[1h\\]")] | any' <<<"$r"
   part 1 "alert M2ErrorBudgetBurn severity critical" jq -e '[.[] | select(.alert=="M2ErrorBudgetBurn" and .labels.severity=="critical")] | any' <<<"$r"
   part 1 "alert uses both rates > 14.4 × 0.001" jq -e '[.[] | select(.alert=="M2ErrorBudgetBurn") | .expr | test("ratio_rate5m") and test("ratio_rate1h") and test("and") and (test("14\\.4") or test("0\\.0144"))] | any' <<<"$r"; }
@@ -120,7 +120,7 @@ otlp_ok() { grep -q 'jaeger.observability:4317' <<<"$1" && grep -qE 'insecure: *
 t15() { local cfg; cfg=$(jp -n m2-otel get cm otel-collector-config -o jsonpath='{.data.config\.yaml}')
   part 3 "collector running" is 1 "$(jp -n m2-otel get deploy otel-collector -o jsonpath='{.status.availableReplicas}')"
   part 2 "service otlp-grpc → targetPort 4317" is 4317 "$(jp -n m2-otel get svc otel-collector -o jsonpath='{.spec.ports[?(@.name=="otlp-grpc")].targetPort}')"
-  part 2 "otlp exporter to jaeger.observability:4317 (insecure) + debug" otlp_ok "$cfg"; }
+  part 2 "traces go to jaeger.observability:4317 without TLS + debug" otlp_ok "$cfg"; }
 
 # ---------- 16 Kyverno podSecurity (8) ----------
 root_pod() { printf 'apiVersion: v1\nkind: Pod\nmetadata: {name: verify-root, namespace: m2-secure}\nspec:\n  containers: [{name: c, image: "nginx:1.27"}]\n'; }

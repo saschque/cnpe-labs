@@ -108,7 +108,7 @@ t14() { local r f=/tmp/m3-query.txt; r=$(k -n monitoring get prometheusrule m3-r
   part 1 "alert M3NodeMemoryHigh (warning)" jq -e '.labels.severity=="warning"' <<<"$r"
   part 1 "expr: node memory utilization > 90 %" jq -e '.expr | test("node_memory_MemAvailable_bytes") and test("node_memory_MemTotal_bytes") and test("0\\.9|90")' <<<"$r"
   part 1 "for: 5m" jq -e '.for=="5m"' <<<"$r"
-  part 1 "query: topk(3, …)" grep -qE 'topk\s*\(\s*3' $f
+  part 1 "query returns only the top 3" grep -qE 'topk\s*\(\s*3' $f
   part 1 "query: CPU rate in m3-app" cpu_rate $f
   part 1 "query: per pod" grep -qE 'by\s*\(\s*pod\s*\)' $f; }
 
