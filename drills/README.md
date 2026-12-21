@@ -67,8 +67,8 @@ The ClusterPolicy `dr-require-owner` only audits. Change it:
 📖 Docs: [Pod Security Standards](https://kubernetes.io/docs/concepts/security/pod-security-standards/) · [Security context](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/)
 
 The namespace `dr-secure` enforces PSA `restricted`. The Deployment `dr-secure/web` creates no pods.
-Fix the Deployment (do not change the namespace) until 1 pod is `Ready`. It may use another image
-of the same application.
+Fix the Deployment (do not change the namespace) until 1 pod is `Ready`.
+Non-root variant of the image: `nginxinc/nginx-unprivileged:1.27` (listens on port 8080).
 
 ## D7 – RBAC ⏱ 5 min
 
