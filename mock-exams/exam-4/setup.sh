@@ -286,4 +286,25 @@ spec:
   endpoints: [{port: metrics, interval: 30s}]
 EOF
 
+# Task 13: two apps that produce sync metrics (one succeeds, one fails)
+kubectl apply -f - <<'EOF'
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: m4-guestbook, namespace: argocd}
+spec:
+  project: default
+  source: {repoURL: https://github.com/argoproj/argocd-example-apps, path: guestbook, targetRevision: HEAD}
+  destination: {server: https://kubernetes.default.svc, namespace: m4-guestbook}
+  syncPolicy: {automated: {prune: true}, syncOptions: [CreateNamespace=true]}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: {name: m4-broken, namespace: argocd}
+spec:
+  project: default
+  source: {repoURL: https://github.com/argoproj/argocd-example-apps, path: guestbook, targetRevision: HEAD}
+  destination: {server: https://kubernetes.default.svc, namespace: m4-does-not-exist}
+  syncPolicy: {automated: {}, retry: {limit: 2, backoff: {duration: 5s}}}
+EOF
+
 echo "✅ Mock exam 4 ready. Start the timer: 120 minutes."
