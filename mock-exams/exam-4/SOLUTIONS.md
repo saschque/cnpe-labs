@@ -289,10 +289,11 @@ EOF
 
 ### 17 – Audit trail
 ```bash
-docker exec cnpe-control-plane cat /var/log/kubernetes/audit.log | jq -r '
+docker exec cnpe-control-plane sh -c 'cat /var/log/kubernetes/audit*.log' | jq -r '
   select(.verb=="delete" and .objectRef.resource=="configmaps" and .objectRef.name=="m4-evidence")
   | "\(.requestReceivedTimestamp) \(.user.username) impersonated=\(.impersonatedUser.username // "-")"'
 echo mallory > /tmp/m4-audit.txt
 ```
-With `--as`, the audit log records the real caller in `user` and the identity used in
-`impersonatedUser` – the change was made as `mallory`.
+The log rotates at 100 MB – search all `audit*.log` files (the glob must expand inside the container).
+With `--as`, the audit log records the real caller in `user` (`kubernetes-admin`) and the identity
+used in `impersonatedUser` (`mallory`) – both are accepted as the answer.
