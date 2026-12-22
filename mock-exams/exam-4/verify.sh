@@ -119,7 +119,8 @@ t16() { local l; l=$(k get ns m4-secure -o json)
   part 3 "pod hardened (busybox) running" jq -e '.status.phase=="Running" and (.spec.containers[0].image|test("busybox"))' <<<"$(k -n m4-secure get pod hardened -o json)"; }
 
 # ---------- 17 Audit trail (5) ----------
-t17() { part 5 "mallory in /tmp/m4-audit.txt" grep -qx mallory /tmp/m4-audit.txt; }
+# the delete ran as kubernetes-admin impersonating mallory: both identities are valid answers
+t17() { part 5 "username of the deletion in /tmp/m4-audit.txt" grep -qxE '(mallory|kubernetes-admin)' /tmp/m4-audit.txt; }
 
 run_exam "5:Cost per team" "5:Object quotas" "5:Anti-affinity" "6:App of apps" \
   "6:Flux valuesFrom" "7:Tekton fixed" "6:CronWorkflow" "7:CRD from spec" \
