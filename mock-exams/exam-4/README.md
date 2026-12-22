@@ -103,11 +103,12 @@ Find the cause and make it go away.
 
 ### Task 12 – Dashboard & alert routing (6 points) · Domain 4
 
-📖 Docs: [Provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/) · [Alerting with the Operator](https://prometheus-operator.dev/docs/developer/alerting/)
+📖 Docs: [Provisioning](https://grafana.com/docs/grafana/latest/administration/provisioning/) · [Dashboard JSON model](https://grafana.com/docs/grafana/latest/dashboards/build-dashboards/view-dashboard-json-model/) · [Alerting with the Operator](https://prometheus-operator.dev/docs/developer/alerting/)
 
 1. ConfigMap `m4-dashboard` (namespace `monitoring`) that Grafana loads automatically as the
    dashboard "M4 Overview" (one panel with `sum(kube_pod_status_phase{phase="Running"})`).
-   The Grafana sidecar loads ConfigMaps with the label `grafana_dashboard: "1"`.
+   The Grafana sidecar loads ConfigMaps with the label `grafana_dashboard: "1"`; each key `<name>.json`
+   holds one dashboard JSON. Tip: build the panel in the Grafana UI and copy Settings → JSON Model.
 2. `AlertmanagerConfig` `m4-routing` (namespace `monitoring`): alerts with `team=blue` go to the
    webhook `http://blue-hook.m4-blue:8080`.
 
