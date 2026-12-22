@@ -41,6 +41,8 @@ same node (hard rule).
 Create the Application `m4-root` (project `default`, destination namespace `argocd`) that deploys
 the path `apps` from `https://github.com/argoproj/argocd-example-apps` – a Helm chart that itself
 creates Applications. Auto-sync with prune.
+The chart's default values don't render with current Helm (entries without `destination`):
+override them with your own list, e.g. `helm.valuesObject.applications: [{name: guestbook, destination: {namespace: guestbook}}]`.
 
 ### Task 5 – Flux valuesFrom (6 points) · Domain 2
 
@@ -105,6 +107,7 @@ Find the cause and make it go away.
 
 1. ConfigMap `m4-dashboard` (namespace `monitoring`) that Grafana loads automatically as the
    dashboard "M4 Overview" (one panel with `sum(kube_pod_status_phase{phase="Running"})`).
+   The Grafana sidecar loads ConfigMaps with the label `grafana_dashboard: "1"`.
 2. `AlertmanagerConfig` `m4-routing` (namespace `monitoring`): alerts with `team=blue` go to the
    webhook `http://blue-hook.m4-blue:8080`.
 
@@ -113,8 +116,17 @@ Find the cause and make it go away.
 📖 Docs: [Argo CD metrics](https://argo-cd.readthedocs.io/en/stable/operator-manual/metrics/) · [DORA metrics](https://dora.dev/guides/dora-metrics/) · [Functions](https://prometheus.io/docs/prometheus/latest/querying/functions/)
 
 Write three PromQL queries (one per line) to `/tmp/m4-dora.txt` based on the Argo CD metrics:
-deployment frequency per app (7 days), change failure rate (7 days), number of apps that are
-currently not `Healthy`.
+1. **deployment frequency** per app: number of syncs per app in the last 7 days,
+2. **change failure rate**: failed syncs divided by all syncs in the last 7 days,
+3. the number of apps that are currently not `Healthy`.
+
+Available metrics (Argo CD application controller):
+- `argocd_app_sync_total` – counter of syncs, labels `name` (app), `namespace`, `project`,
+  `phase` (`Succeeded`, `Failed`, `Error`)
+- `argocd_app_info` – gauge (always `1`) per app, labels `name`, `health_status`
+  (`Healthy`, `Progressing`, `Degraded`, `Missing`, …), `sync_status`
+
+The metrics show up in Prometheus once at least one Application exists (e.g. from task 4).
 
 ### Task 14 – Broken rollout (8 points) · Domain 4
 
@@ -128,8 +140,9 @@ does not scale. Roll back to the last working revision, fix the HPA problem and 
 
 📖 Docs: [RBAC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/) · [kubectl auth can-i](https://kubernetes.io/docs/reference/kubectl/generated/kubectl_auth/kubectl_auth_can-i/)
 
-ServiceAccount `deployer` in namespace `m4-ci` may, in namespace `m4-incident`, **only** read and
-patch the Deployment `web` – no other Deployments.
+Create the ServiceAccount `deployer` in namespace `m4-ci`. In namespace `m4-incident` it may
+**only** `get` and `patch` the Deployment `web` – not the Deployment `worker`, no other verbs.
+Use a Role and a RoleBinding in `m4-incident`.
 
 ### Task 16 – Pod Security Admission (5 points) · Domain 5
 

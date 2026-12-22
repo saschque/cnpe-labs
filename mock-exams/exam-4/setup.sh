@@ -264,4 +264,26 @@ kubectl -n m4-incident set image deploy/web web=nginx:1.27-hardened
 # Task 17: deletion as user mallory (shows up in the audit log)
 kubectl -n m4-blue delete configmap m4-evidence --as=mallory
 
+# Task 13: let Prometheus scrape the Argo CD application controller
+kubectl apply -f - <<'EOF'
+apiVersion: v1
+kind: Service
+metadata:
+  name: argocd-application-controller-metrics
+  namespace: argocd
+  labels: {app.kubernetes.io/name: argocd-metrics}
+spec:
+  selector: {app.kubernetes.io/name: argocd-application-controller}
+  ports: [{name: metrics, port: 8082, targetPort: metrics}]
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: argocd-metrics
+  namespace: argocd
+spec:
+  selector: {matchLabels: {app.kubernetes.io/name: argocd-metrics}}
+  endpoints: [{port: metrics, interval: 30s}]
+EOF
+
 echo "✅ Mock exam 4 ready. Start the timer: 120 minutes."
