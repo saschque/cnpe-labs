@@ -126,7 +126,8 @@ Available metrics (Argo CD application controller):
 - `argocd_app_info` – gauge (always `1`) per app, labels `name`, `health_status`
   (`Healthy`, `Progressing`, `Degraded`, `Missing`, …), `sync_status`
 
-The metrics show up in Prometheus once at least one Application exists (e.g. from task 4).
+The setup creates the apps `m4-guestbook` (syncs fine) and `m4-broken` (sync fails), so the
+metrics have data.
 
 ### Task 14 – Broken rollout (8 points) · Domain 4
 
