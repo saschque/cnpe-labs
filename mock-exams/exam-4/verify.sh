@@ -17,7 +17,7 @@ t2() { local q; q=$(k -n m4-blue get quota m4-objects -o json)
 # ---------- 3 Anti-affinity (5) ----------
 spread() { [[ $(k -n m4-blue get pods -l app=api --field-selector=status.phase=Running -o jsonpath='{.items[*].spec.nodeName}' | tr ' ' '\n' | sort -u | wc -l) -eq 2 ]] &&
   k -n m4-blue rollout status deploy api --timeout=5s; }
-t3() { part 2 "required podAntiAffinity on hostname for app=api" jq -e 'any(.spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution[]?; .topologyKey=="kubernetes.io/hostname" and .labelSelector.matchLabels.app=="api")' <<<"$(k -n m4-blue get deploy api -o json)"
+t3() { part 2 "required podAntiAffinity on hostname for app=api" jq -e 'any(.spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution[]?; .topologyKey=="kubernetes.io/hostname" and (.labelSelector.matchLabels.app=="api" or any(.labelSelector.matchExpressions[]?; .key=="app" and .operator=="In" and (.values|index("api")))))' <<<"$(k -n m4-blue get deploy api -o json)"
   part 3 "2 api pods running on 2 different nodes" spread; }
 
 # ---------- 4 App of apps (6) ----------

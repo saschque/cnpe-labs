@@ -91,6 +91,7 @@ install_prometheus() {
     --set kubeEtcd.enabled=false --set kubeControllerManager.enabled=false \
     --set kubeScheduler.enabled=false --set kubeProxy.enabled=false \
     --set grafana.sidecar.dashboards.searchNamespace=ALL \
+    --set-json 'kube-state-metrics.metricLabelsAllowlist=["pods=[*]","namespaces=[*]"]' \
     $(lite --set=alertmanager.enabled=false --set=prometheus.prometheusSpec.retention=6h \
       --set=prometheus.prometheusSpec.scrapeInterval=60s \
       --set=prometheus.prometheusSpec.resources.requests.memory=256Mi) \
