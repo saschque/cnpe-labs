@@ -1,5 +1,8 @@
 # CNPE Labs – Practice exercises for the Certified Cloud Native Platform Engineer  
 
+> 📦 **This repo has moved** to [saschque/k8s-labs](https://github.com/saschque/k8s-labs/tree/main/cnpe) (folder `cnpe/`). It is archived and no longer updated.
+
+
 Hands-on exercises for the **CNPE** exam by the Linux Foundation / CNCF.
 The exam is **performance-based** (about 15–20 tasks in 120 minutes in a remote Linux
 environment). This repo mirrors the five official domains.
