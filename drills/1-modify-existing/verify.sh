@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks the drills. Usage: ./drills/verify.sh [D1 D2 ...]
-source "$(dirname "$0")/../setup/lib.sh"
+# Checks the drills. Usage: ./drills/1-modify-existing/verify.sh [D1 D2 ...]
+source "$(dirname "$0")/../../setup/lib.sh"
 k() { kubectl "$@" 2>/dev/null; }
 J() { jq -e "$1" >/dev/null; }          # J '<filter>' <<<"$json"
 

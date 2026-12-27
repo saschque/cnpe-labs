@@ -15,4 +15,4 @@ kubectl delete composition dr-app --ignore-not-found
 kubectl delete xrd workloads.dr.example.org --ignore-not-found
 kubectl delete clusterrole dr-crossplane-configmaps --ignore-not-found
 kubectl delete ns dr-gb dr-flux dr-prod dr-dev dr-secure dr-ci dr-apps --ignore-not-found --wait=false
-echo "✅ Drills removed – run ./drills/setup.sh for a fresh round"
+echo "✅ Drills removed – run ./drills/1-modify-existing/setup.sh for a fresh round"

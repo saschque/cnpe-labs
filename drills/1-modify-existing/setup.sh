@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prepares the "modify existing resources" drills. Needs:
 #   ./setup/install.sh argocd flux argo_workflows tekton crossplane kyverno prometheus
-# Everything lives in dr-* namespaces / dr-* names. Clean up with ./drills/cleanup.sh
+# Everything lives in dr-* namespaces / dr-* names. Clean up with ./drills/1-modify-existing/cleanup.sh
 set -euo pipefail
 
 for ns in dr-gb dr-flux dr-prod dr-dev dr-secure dr-ci dr-apps argo ci; do
@@ -234,4 +234,4 @@ metadata: {name: demo, namespace: dr-apps}
 spec: {size: large, team: red}
 EOF
 
-echo "✅ Drills ready: see drills/README.md, check with ./drills/verify.sh [D1 ...]"
+echo "✅ Drills ready: see drills/1-modify-existing/README.md, check with ./drills/1-modify-existing/verify.sh [D1 ...]"
