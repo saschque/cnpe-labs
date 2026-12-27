@@ -52,7 +52,7 @@ section() {
   if [[ ${#FILTERS[@]} -gt 0 ]]; then
     ACTIVE=0
     local id f
-    for id in $(grep -oE '^([0-9]+\.[0-9]+|D[0-9]+)( / [0-9]+\.[0-9]+)*' <<<"$1" | tr -d '/'); do
+    for id in $(grep -oE '^([0-9]+\.[0-9]+|D[0-9]+[a-z]?)( / [0-9]+\.[0-9]+)*' <<<"$1" | tr -d '/'); do
       for f in "${FILTERS[@]}"; do [[ "$id" == "$f" ]] && ACTIVE=1; done
     done
   fi

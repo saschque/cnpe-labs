@@ -119,11 +119,31 @@ install_istio() {
     --wait
 }
 
+install_gateway_api() {
+  kubectl apply --server-side -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.7.1/standard-install.yaml
+}
 install_linkerd() {
-  command -v linkerd >/dev/null || { echo "linkerd CLI missing (https://linkerd.io/2/getting-started/)"; return 1; }
+  local v=edge-26.12.4 f=linkerd2-cli-edge-26.12.4-linux-amd64
+  export PATH="$HOME/.local/bin:$PATH"
+  if ! command -v linkerd >/dev/null; then   # CLI into ~/.local/bin, checksum from the GitHub release
+    mkdir -p "$HOME/.local/bin"
+    curl -sSLo /tmp/linkerd "https://github.com/linkerd/linkerd2/releases/download/$v/$f"
+    local want; want=$(curl -s "https://api.github.com/repos/linkerd/linkerd2/releases/tags/$v" |
+      jq -r --arg f "$f" '.assets[] | select(.name==$f) | .digest' | cut -d: -f2)
+    [[ "$(sha256sum /tmp/linkerd | cut -d' ' -f1)" == "$want" ]] || { echo "linkerd checksum mismatch"; return 1; }
+    install -m755 /tmp/linkerd "$HOME/.local/bin/linkerd"; rm /tmp/linkerd
+  fi
+  install_gateway_api                        # Linkerd needs the Gateway API CRDs (HTTPRoute)
   linkerd install --crds | kubectl apply -f -
   linkerd install | kubectl apply -f -
-  linkerd check
+  linkerd check --wait 5m
+}
+install_vpa() {                              # recommender + updater + admission controller
+  helm_repo fairwinds-stable https://charts.fairwinds.com/stable
+  helm repo update fairwinds-stable
+  helm upgrade --install vpa fairwinds-stable/vpa --version 5.2.3 -n vpa --create-namespace \
+    --set admissionController.enabled=true --set updater.enabled=true \
+    --set recommender.extraArgs.recommender-interval=15s --wait
 }
 
 install_flagger() {
@@ -169,7 +189,7 @@ EOF
 
 ALL=(argocd argo_workflows flux tekton crossplane kyverno gatekeeper prometheus opencost istio flagger jaeger_otel)
 
-[[ $# -eq 0 ]] && { echo "Usage: $0 <tool...>|all   Tools: ${ALL[*]} linkerd"; exit 1; }
+[[ $# -eq 0 ]] && { echo "Usage: $0 <tool...>|all   Tools: ${ALL[*]} linkerd gateway_api vpa"; exit 1; }
 [[ "$1" == "all" ]] && set -- "${ALL[@]}"
 
 for tool in "$@"; do
